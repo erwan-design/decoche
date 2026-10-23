@@ -29,17 +29,26 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   deux coups). Sous tes pieds, tes curseurs : pleins en main, pâles quand ils sont partis.
 - **Le monstre** fait corps avec l'encoche (taille fixe). Il sort pour attaquer, puis se cache ; caché, il ne laisse
   qu'un liseré noir sous l'encoche, avec ses yeux (l'encoche d'un MacBook n'a pas de pixels). Trop touché, il rentre
-  plus tôt. Trois colères selon sa vie (44 coups de curseur).
+  plus tôt. Trois colères selon sa vie (40 coups de curseur).
 - **Il te balance tes apps d'en haut** : en cloche sur toi (la première là où tu vas), ou sur ce que tu as laissé sur
   le Dock (tes curseurs, un membre perdu : aller les chercher est un risque) ; une pluie d'icônes ; furieux, le rayon de
   ses yeux balaie le Dock (à sauter). Les apps qui sortaient du Dock sont retirées (Erwan n'en était pas sûr).
 - **Tes vies se voient sur toi** : chaque coup te fait perdre un membre, projeté loin sur le Dock ; il t'y attend un
   court instant : passe dessus pour le remettre (« trouver un moyen de récupérer des membres »). **Sans jambes, tu te
   tasses sur le Dock** (plus lent, tu sautes moins haut) ; sans torse, la tête seule roule sur le Dock.
-- **Les bonus du Dock**, des curseurs du Mac eux aussi : une app de ton Dock rebondit parfois avec une pastille
-  rouge, comme une notification ; la pastille dit ce qu'elle donne ; passe dessus : **un curseur de plus** (jusqu'à
-  5), **le viseur** (8 s : tes curseurs vont le chercher et te reviennent seuls dans la main), **la roue
-  multicolore** (3 roues : s'il en prend une, il rame 3 s, figé dehors), ou un **membre de rechange**.
+- **Les boosts de tes curseurs** (Erwan : « les bonus, je parle de boosts de notre arme, des curseurs ») : une app de
+  ton Dock rebondit parfois avec une pastille rouge, comme une notification ; la pastille dit ce qu'elle donne ; passe
+  dessus. Tu lances toujours tes curseurs, et tu vas toujours les reprendre, mais ils changent :
+  - **Curseur géant** (10 s), comme quand on secoue la souris sur Mac : deux fois plus gros, frappe 3 fois plus fort,
+    casse n'importe quelle app d'un coup.
+  - **Copier-coller** (10 s, ⌘C ⌘V) : chaque lancer part en trois ; seul l'original est à reprendre, les copies
+    s'effacent après leur coup.
+  - **Viseur** (8 s) : tes curseurs vont le chercher, et te reviennent seuls dans la main.
+  - **Roue multicolore** (3 lancers) : ton curseur devient la roue d'attente ; s'il la prend, il rame 3 s, figé dehors ;
+    elle retombe en curseur normal.
+  - **+1** : un curseur de plus (jusqu'à 5). Et le **membre de rechange**, s'il t'en manque un.
+
+  Le même boost ramassé deux fois dure plus longtemps.
 - **Perdu : « À la corbeille »** (Erwan : la fin, ce n'est pas « avalé ») : la tête Finder file dans la Corbeille
   du Dock. **Gagné : « Encoche libérée »**, il recrache tes apps en feu d'artifice.
 
@@ -62,5 +71,6 @@ swift build -c release
 ```
 Le robot joue, avec un temps de réaction humain (0,3 s) : il esquive, saute le rayon, va rechercher ses membres et
 ses curseurs, ramasse les bonus, lance sous le monstre. La console donne l'état (curseurs en main, coups reçus, membres
-rattrapés, arme, bonus). Mesures (écran 3440 × 1440, 16 parties) : il gagne 3 fois sur 4, en 1 min 30 à 2 min 30 ;
-les défaites arrivent à la dernière colère.
+rattrapés, boost, bonus). Mesures (écran 3440 × 1440, 16 parties) : il gagne 13 fois sur 16, en 1 min 30 à 2 min 30 ;
+les défaites arrivent à la toute fin (le monstre à 1-8 PV). Le levier qui a le plus compté : une zone de touche juste
+(une app qui frôle ne touche pas).
