@@ -59,8 +59,9 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   - **Copier-coller** (10 s, ⌘C ⌘V) : chaque lancer part en trois ; seul l'original est à reprendre, les copies
     s'effacent après leur coup.
   - **Viseur** (8 s) : tes curseurs vont le chercher, et te reviennent seuls dans la main.
-  - **Roue multicolore** (3 lancers) : ton curseur devient la roue d'attente ; s'il la prend, il rame 3 s, figé dehors ;
-    elle retombe en curseur normal.
+  - **Roue multicolore** (3 lancers) : ton curseur devient la roue d'attente, lancée comme un **frisbee** (retour
+    d'Erwan) : elle part sur le côté puis revient en courbe le chercher, d'où que tu sois ; s'il la prend, il rame 3 s,
+    figé dehors ; elle retombe en curseur normal.
   - **Curseur bazooka**, le bonus ++ (retour d'Erwan), plus rare, pastille dorée : 2 roquettes ; il part lentement,
     accélère, explose au premier contact : 5 coups d'un coup, et toutes ses apps alentour cassées.
   - **+1** : un curseur de plus (jusqu'à 5). Et le **membre de rechange**, s'il t'en manque un.

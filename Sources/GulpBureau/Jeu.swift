@@ -29,7 +29,8 @@ import SpriteKit
 ///   dessus. La pastille dit ce qu'elle donne : un boost de tes curseurs (Erwan : « des boosts de notre arme ») ;
 ///   curseur géant (comme quand on secoue la souris : deux fois plus fort, casse tout d'un coup), copier-coller (chaque
 ///   lancer part en trois, seul l'original est à reprendre), viseur (ils vont le chercher et te reviennent seuls), roue
-///   multicolore (3 lancers : s'il la prend, il rame), et le bonus ++, plus rare : le curseur bazooka (2 roquettes,
+///   multicolore (3 lancers, comme un frisbee : d'où que tu la lances, elle va le chercher ; s'il la prend, il rame),
+///   et le bonus ++, plus rare : le curseur bazooka (2 roquettes,
 ///   5 coups chacune, casse tout autour) ; ou un curseur de plus (jusqu'à 5), ou un membre de rechange.
 /// - Perdu : il te met à la corbeille (la tête Finder file dans la Corbeille du Dock). Gagné : « Encoche libérée ».
 final class SceneJeu: SKScene {
@@ -80,6 +81,8 @@ final class SceneJeu: SKScene {
     }
     private var tombes: [Tombe] = []
     private var coupsRecus = 0
+    private var rouesLancees = 0
+    private var rouesQuiTouchent = 0
     private var rattrapes = 0
 
     // MARK: Tes curseurs (Erwan : « remplacer les lasers par des souris » ; la souris, c'est son curseur)
@@ -483,8 +486,11 @@ final class SceneJeu: SKScene {
         case .geant: lancerCurseur(.geant, depuis: depart, v)
         case .viseur: lancerCurseur(.viseur, depuis: depart, v)
         case .roue:
+            // un frisbee (Erwan) : elle part sur le côté, loin de lui, puis revient en courbe le chercher
             charges -= 1
-            lancerCurseur(.roue, depuis: depart, CGVector(dx: v.dx, dy: 1300))
+            rouesLancees += 1
+            let cote: CGFloat = abs(hx - bureau.encoche.midX) < 40 * ks ? (Bool.random() ? 1 : -1) : (hx < bureau.encoche.midX ? -1 : 1)
+            lancerCurseur(.roue, depuis: depart, CGVector(dx: cote * 750, dy: 1100))
         case .bazooka:
             // le bonus ++ : il part lentement, accélère comme une roquette, et explose
             charges -= 1
@@ -589,7 +595,7 @@ final class SceneJeu: SKScene {
         let tire: Bool
         switch boost {
         case .viseur: tire = enMain > 0 && (sortie > 0.6 || menace)
-        case .roue: tire = enMain > 0 && dessous && sortie > 0.8 && gele <= 0
+        case .roue: tire = enMain > 0 && sortie > 0.7 && gele <= 0
         case .bazooka: tire = enMain > 0 && dessous && sortie > 0.8
         default: tire = enMain > 0 && ((dessous && sortie > 0.6) || menace)
         }
@@ -693,6 +699,17 @@ final class SceneJeu: SKScene {
                         eclat(CGPoint(x: c.noeud.position.x, y: c.noeud.position.y - c.taille.height * 0.5), orange)
                     }
                 }
+                if c.sorte == .roue, phase == .combat {
+                    // la roue file comme un frisbee : d'où que tu la lances, elle tourne vers lui et va le chercher
+                    let ici = c.noeud.position
+                    var a = atan2(c.v.dy, c.v.dx)
+                    var d = atan2(visee.y - ici.y, visee.x - ici.x) - a
+                    while d > .pi { d -= 2 * .pi }
+                    while d < -.pi { d += 2 * .pi }
+                    a += max(-4.5 * CGFloat(dt), min(4.5 * CGFloat(dt), d))
+                    let vitesse = hypot(c.v.dx, c.v.dy)
+                    c.v = CGVector(dx: cos(a) * vitesse, dy: sin(a) * vitesse)
+                }
                 c.noeud.position.x += c.v.dx * CGFloat(dt)
                 c.noeud.position.y += c.v.dy * CGFloat(dt)
                 orienter(c)
@@ -725,7 +742,7 @@ final class SceneJeu: SKScene {
                             blesse = 0.1
                             if gele <= 0 { coupsCetteSortie += 1 }
                             eclat(p, c.sorte == .roue ? or : rouge)
-                            if c.sorte == .roue { geler() }
+                            if c.sorte == .roue { geler(); rouesQuiTouchent += 1 }
                             if pv <= 0 { gagner() }
                         } else {
                             eclat(CGPoint(x: p.x, y: bas), .white)
@@ -1241,7 +1258,7 @@ final class SceneJeu: SKScene {
         let partis = lances.map { "\($0.etat)" }
         return "phase \(phase) · \(Int(temps)) s · colère \(colere) · monstre \(Int(max(0, pv))) PV (\(etat)\(gele > 0 ? ", il rame" : "")) · "
             + "héros \(heros.restants.count) membres, \(coupsRecus) coups reçus, \(rattrapes) rattrapés\(tombes.isEmpty ? "" : " (\(tombes.count) au sol)")"
-            + " · curseurs \(enMain)/\(possedes) en main \(partis)" + (boost == .aucun ? "" : " · boost \(boost)") + (bonus.map { " · bonus \($0.contenu)" } ?? "")
+            + " · curseurs \(enMain)/\(possedes) en main \(partis)" + (boost == .aucun ? "" : " · boost \(boost)") + (rouesLancees > 0 ? " · roues \(rouesQuiTouchent)/\(rouesLancees)" : "") + (bonus.map { " · bonus \($0.contenu)" } ?? "")
     }
 
     // MARK: Dessin
