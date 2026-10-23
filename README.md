@@ -21,8 +21,8 @@ est dégagé) et reviennent quand tu quittes.
   d'artifice) : le résultat et le temps, **Rejouer**. **Fermer** (⌘W) partout : le jeu s'efface mais GULP reste dans
   le Dock (« quitter ne devrait pas enlever l'app du Dock, juste fermer ») ; un clic sur son icône le rouvre sur
   l'accueil. ⌘Q quitte vraiment. Dans le menu : ↑ ↓ (ou Z S) et espace, ou la souris.
-- **Un code couleur** (« j'ai du mal à faire la différence ») : **rouge** = ses apps (danger), **vert** = tes membres
-  perdus (un anneau qui se vide : le temps qu'il te reste pour les reprendre), **or** = les bonus (un anneau qui tourne).
+- **Les bonus** ont leur halo doré (un anneau qui tourne). Les halos rouge (ses apps) et vert (tes membres perdus),
+  essayés pour mieux les distinguer, ont été retirés : « j'aime pas du tout, c'était mieux avant ».
 - **Le jeu ne bloque jamais le Mac** (Erwan s'est retrouvé coincé le 24/10) : si tu cliques ailleurs, il s'efface,
   se met en pause sur son menu et te rend tes apps ; un clic sur GULP dans le Dock le ramène. Et la sortie ne dépend
   plus de la fin d'un fondu (qui n'arrive jamais quand l'app est en arrière-plan : la cause du blocage).
