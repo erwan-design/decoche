@@ -1,71 +1,89 @@
 import AppKit
 
-/// Le menu d'échap (Erwan : « une sorte de menu plus clair pour échap le jeu ») : un panneau de verre au milieu de
-/// l'écran, comme un panneau du Mac, avec l'icône du jeu. ↑ ↓ pour choisir, espace ou entrée pour valider, échap pour
-/// reprendre ; la souris marche aussi (survol et clic).
+/// Le mini menu du jeu (Erwan : « quand je clique sur l'icône, un mini menu avec un bouton Jouer, et pareil quand la
+/// partie est perdue ») : un panneau de verre au milieu de l'écran, comme un panneau du Mac, avec l'icône du jeu.
+/// Trois moments : l'accueil (Jouer), la pause d'échap (Reprendre, Recommencer), la fin (Rejouer) ; Quitter partout.
+/// ↑ ↓ pour choisir, espace ou entrée pour valider ; la souris marche aussi (survol et clic).
 final class MenuPause: NSVisualEffectView {
-    enum Choix: Int, CaseIterable {
-        case reprendre, recommencer, quitter
-        var titre: String { ["Reprendre", "Recommencer", "Quitter GULP"][rawValue] }
-        var raccourci: String { ["échap", "", "⌘Q"][rawValue] }
+    enum Choix {
+        case jouer, reprendre, rejouer, recommencer, quitter
+        var titre: String {
+            switch self {
+            case .jouer: "Jouer"
+            case .reprendre: "Reprendre"
+            case .rejouer: "Rejouer"
+            case .recommencer: "Recommencer"
+            case .quitter: "Quitter GULP"
+            }
+        }
+        var raccourci: String {
+            switch self {
+            case .jouer, .rejouer: "espace"
+            case .reprendre: "échap"
+            case .recommencer: ""
+            case .quitter: "⌘Q"
+            }
+        }
     }
 
     var valider: ((Choix) -> Void)?
-    private(set) var choisi = Choix.reprendre
+    private(set) var choisi = Choix.jouer
+    private var choix: [Choix] = []
     private var lignes: [Ligne] = []
+    private let icone = NSImageView()
+    private let titre = NSTextField(labelWithString: "GULP")
     private let sousTitre = NSTextField(labelWithString: "")
+    private let aide = NSTextField(labelWithString: "← →  bouger    ↑  sauter    espace  lancer un curseur")
+    private let largeur: CGFloat = 380
 
     init() {
-        let w: CGFloat = 380, h: CGFloat = 392
-        super.init(frame: NSRect(x: 0, y: 0, width: w, height: h))
+        super.init(frame: NSRect(x: 0, y: 0, width: 380, height: 300))
         material = .hudWindow
         blendingMode = .behindWindow
         state = .active
         appearance = NSAppearance(named: .vibrantDark)
         maskImage = MenuPause.arrondi(22)
-
-        var y = h - 26
-        let icone = NSImageView(frame: NSRect(x: (w - 72) / 2, y: y - 72, width: 72, height: 72))
         icone.image = NSApp.applicationIconImage
-        addSubview(icone)
-        y -= 72 + 8
-        let titre = NSTextField(labelWithString: "GULP")
         titre.font = .systemFont(ofSize: 24, weight: .heavy)
         titre.alignment = .center
-        titre.frame = NSRect(x: 0, y: y - 30, width: w, height: 30)
-        addSubview(titre)
-        y -= 30
         sousTitre.font = .systemFont(ofSize: 13, weight: .medium)
         sousTitre.textColor = .secondaryLabelColor
         sousTitre.alignment = .center
-        sousTitre.frame = NSRect(x: 0, y: y - 20, width: w, height: 20)
-        addSubview(sousTitre)
-        y -= 20 + 18
-        for c in Choix.allCases {
-            let l = Ligne(c, frame: NSRect(x: 28, y: y - 44, width: w - 56, height: 44))
-            l.survol = { [weak self] in self?.choisir(c) }
-            l.clic = { [weak self] in self?.valider?(c) }
-            addSubview(l)
-            lignes.append(l)
-            y -= 44 + 6
-        }
-        let aide = NSTextField(labelWithString: "← →  bouger    ↑  sauter    espace  lancer un curseur")
         aide.font = .systemFont(ofSize: 12, weight: .medium)
         aide.textColor = .tertiaryLabelColor
         aide.alignment = .center
-        aide.frame = NSRect(x: 0, y: 22, width: w, height: 18)
-        addSubview(aide)
-        choisir(.reprendre)
+        for v in [icone, titre, sousTitre, aide] { addSubview(v) }
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
-    /// Le sous-titre dit où en est la partie (« Pause », « Encoche libérée », « À la corbeille ») ; partie finie, la
-    /// première ligne devient « Rejouer ».
-    func montrer(_ texte: String, fini: Bool) {
+    /// Ouvre le menu sur ces choix (le premier est choisi), avec ce sous-titre ; le panneau prend la hauteur qu'il faut
+    /// et reste centré sur `centre`.
+    func montrer(_ texte: String, _ choix: [Choix], centre: NSPoint) {
+        self.choix = choix
         sousTitre.stringValue = texte
-        lignes[0].renommer(fini ? "Rejouer" : Choix.reprendre.titre)
-        choisir(.reprendre)
+        for l in lignes { l.removeFromSuperview() }
+        lignes = []
+        let h: CGFloat = 26 + 72 + 8 + 30 + 20 + 18 + CGFloat(choix.count) * 50 + 34 + 34
+        setFrameSize(NSSize(width: largeur, height: h))
+        setFrameOrigin(NSPoint(x: centre.x - largeur / 2, y: centre.y - h / 2))
+        var y = h - 26
+        icone.frame = NSRect(x: (largeur - 72) / 2, y: y - 72, width: 72, height: 72)
+        y -= 72 + 8
+        titre.frame = NSRect(x: 0, y: y - 30, width: largeur, height: 30)
+        y -= 30
+        sousTitre.frame = NSRect(x: 0, y: y - 20, width: largeur, height: 20)
+        y -= 20 + 18
+        for c in choix {
+            let l = Ligne(c, frame: NSRect(x: 28, y: y - 44, width: largeur - 56, height: 44))
+            l.survol = { [weak self] in self?.choisir(c) }
+            l.clic = { [weak self] in self?.valider?(c) }
+            addSubview(l)
+            lignes.append(l)
+            y -= 50
+        }
+        aide.frame = NSRect(x: 0, y: 22, width: largeur, height: 18)
+        choisir(choix[0])
     }
 
     func choisir(_ c: Choix) {
@@ -73,8 +91,13 @@ final class MenuPause: NSVisualEffectView {
         for l in lignes { l.choisie = l.choix == c }
     }
 
-    func monter() { choisir(Choix(rawValue: (choisi.rawValue + Choix.allCases.count - 1) % Choix.allCases.count)!) }
-    func descendre() { choisir(Choix(rawValue: (choisi.rawValue + 1) % Choix.allCases.count)!) }
+    func monter() { decaler(-1) }
+    func descendre() { decaler(1) }
+
+    private func decaler(_ d: Int) {
+        guard let i = choix.firstIndex(of: choisi) else { return }
+        choisir(choix[(i + d + choix.count) % choix.count])
+    }
 
     /// Les coins arrondis du verre (un masque étirable, comme le font les panneaux du système).
     private static func arrondi(_ r: CGFloat) -> NSImage {
@@ -127,8 +150,6 @@ final class MenuPause: NSVisualEffectView {
             NSColor.controlAccentColor.setFill()
             NSBezierPath(roundedRect: bounds, xRadius: 10, yRadius: 10).fill()
         }
-
-        func renommer(_ t: String) { titre.stringValue = t }
 
         override func mouseEntered(with event: NSEvent) { survol?() }
         override func mouseDown(with event: NSEvent) { clic?() }

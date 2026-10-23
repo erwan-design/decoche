@@ -12,7 +12,9 @@ import SpriteKit
 ///
 /// Game design :
 /// - Le Dock est ta base : tu ne te déplaces que dessus (← →), tu sautes (↑), tu lances un curseur (espace) ;
-///   échap ouvre le menu (Erwan : « un menu plus clair pour échap le jeu »).
+///   un mini menu au lancement (Jouer), à la fin (Rejouer), et sur échap (Reprendre).
+/// - Un code couleur (Erwan : « j'ai du mal à faire la différence ») : rouge = ses apps (danger), vert = tes membres
+///   perdus (un anneau qui se vide : le temps qu'il te reste), or = les bonus.
 /// - Tes curseurs (Erwan : « remplacer les lasers par des souris » ; la souris, c'est son curseur, la flèche) : 3 au
 ///   départ ; lancé, un curseur file pointe devant ; s'il le touche, il te le renvoie loin de toi : il se plante dans le
 ///   Dock, par la pointe ; rattrape-le au vol ou va le reprendre. Les mains vides, tu ne lances plus rien : impossible de
@@ -31,14 +33,19 @@ import SpriteKit
 ///   5 coups chacune, casse tout autour) ; ou un curseur de plus (jusqu'à 5), ou un membre de rechange.
 /// - Perdu : il te met à la corbeille (la tête Finder file dans la Corbeille du Dock). Gagné : « Encoche libérée ».
 final class SceneJeu: SKScene {
-    enum Phase { case montage, eveil, combat, gagne, perdu }
+    enum Phase { case accueil, montage, eveil, combat, gagne, perdu }
     private enum Etat { case cache, sort, dehors, rentre }
 
     let bureau: Bureau
     var touches: Set<UInt16> = []
     var robot = false
     var enPause = false
-    private(set) var phase = Phase.montage
+    private(set) var phase: Phase
+    /// Appelé une fois, un instant après la fin (le temps de voir la tête filer à la corbeille, ou le feu d'artifice).
+    var finie: (() -> Void)?
+    private var finSignalee = false
+    private var debut: Double = 0
+    private var fin: Double?
     private var temps: Double = 0
     private var phaseDepuis: Double = 0
     private var dernier: TimeInterval = 0
@@ -64,6 +71,8 @@ final class SceneJeu: SKScene {
     private var departs: [Heros.Partie: CGPoint] = [:]
     private final class Tombe {
         let noeud: SKSpriteNode
+        /// Vert = à toi : un anneau qui se vide, le temps qu'il te reste pour le reprendre.
+        let anneau = SKShapeNode()
         let partie: Heros.Partie
         var v: CGVector
         var spin: CGFloat
@@ -167,8 +176,6 @@ final class SceneJeu: SKScene {
     private var differes: [(Double, () -> Void)] = []
 
     // MARK: Ce qu'on lit
-    private let titre = SKLabelNode()
-    private let sousTitre = SKLabelNode()
     private let aide = SKLabelNode()
     private let bulle = SKLabelNode()
     private var bulleJusqua: Double = 0
@@ -176,9 +183,12 @@ final class SceneJeu: SKScene {
     private let rouge = NSColor(srgbRed: 1, green: 0.30, blue: 0.24, alpha: 1)
     private let or = NSColor(srgbRed: 1, green: 0.8, blue: 0.25, alpha: 1)
     private let orange = NSColor(srgbRed: 1, green: 0.48, blue: 0.12, alpha: 1)
+    private let vert = NSColor(srgbRed: 0.2, green: 0.85, blue: 0.4, alpha: 1)
 
-    init(bureau: Bureau) {
+    /// `accueil` : la partie attend « Jouer » (le monstre guette déjà) ; sinon elle commence aussitôt (Rejouer, captures).
+    init(bureau: Bureau, accueil: Bool = false) {
         self.bureau = bureau
+        phase = accueil ? .accueil : .montage
         apparition = bureau.vraie ? 1 : 0
         k = max(1, min(2.2, bureau.taille.width / 1600))
         ks = min(1.5, k)
@@ -250,18 +260,12 @@ final class SceneJeu: SKScene {
         addChild(barreFond); addChild(barrePV)
         heros.racine.zPosition = 30
         addChild(heros.racine)
-        etiquette(titre, 64, .black)
-        titre.position = CGPoint(x: size.width / 2, y: size.height * 0.55)
-        etiquette(sousTitre, 18, .medium)
-        sousTitre.position = CGPoint(x: size.width / 2, y: size.height * 0.55 - 40)
         etiquette(aide, 18, .bold)
         aide.text = "← →  bouger     ↑  sauter     espace  lancer un curseur, puis va le reprendre     échap  menu"
         aide.position = CGPoint(x: size.width / 2, y: sol + heros.hauteur + 90 * ks)
         etiquette(bulle, 16, .heavy)
         bulle.isHidden = true
-        for l in [titre, sousTitre, aide, bulle] { addChild(l) }
-        titre.isHidden = true
-        sousTitre.isHidden = true
+        for l in [aide, bulle] { addChild(l) }
     }
 
     private func etiquette(_ l: SKLabelNode, _ taille: CGFloat, _ graisse: NSFont.Weight) {
@@ -333,6 +337,10 @@ final class SceneJeu: SKScene {
             return (t2, f)
         }
         switch phase {
+        case .accueil:
+            // il guette déjà sous l'encoche ; le héros est encore dans le Dock
+            if !bureau.vraie { apparition = min(1, apparition + CGFloat(dt / 0.6)) }
+            guet = min(1, guet + CGFloat(dt / 0.6))
         case .montage:
             monter()
             if !bureau.vraie { apparition = min(1, apparition + CGFloat(dt / 0.6)) }
@@ -351,11 +359,13 @@ final class SceneJeu: SKScene {
             sortie = max(0, sortie - CGFloat(dt / 1.4))
             guet = max(0, guet - CGFloat(dt))
             piloter(dt)
+            signalerFin()
         case .perdu:
             // il reste dehors, content de lui
             sortie = min(1, sortie + CGFloat(dt / 0.5))
             ouverture += (0.35 - ouverture) * CGFloat(min(1, dt * 6))
             corbeilleAvance()
+            signalerFin()
         }
         curseursVolent(dt)
         projectilesVolent(dt)
@@ -375,6 +385,26 @@ final class SceneJeu: SKScene {
     }
 
     private func changer(_ p: Phase) { phase = p; phaseDepuis = 0 }
+
+    /// « Jouer » : le héros sort du Dock.
+    func demarrer() {
+        guard phase == .accueil else { return }
+        debut = temps
+        changer(.montage)
+    }
+
+    private func signalerFin() {
+        guard !finSignalee, phaseDepuis > 1.6 else { return }
+        finSignalee = true
+        finie?()
+    }
+
+    /// Le résultat, pour le menu de fin.
+    var bilan: String {
+        let t = Int((fin ?? temps) - debut)
+        let duree = t >= 60 ? "\(t / 60) min \(String(format: "%02d", t % 60))" : "\(t) s"
+        return phase == .gagne ? "Encoche libérée en \(duree)" : "À la corbeille, après \(duree) de combat"
+    }
     private func differer(_ t: Double, _ f: @escaping () -> Void) { differes.append((t, f)) }
 
     // MARK: Le montage du héros
@@ -867,6 +897,16 @@ final class SceneJeu: SKScene {
         n.position = p
         n.zPosition = 26
         n.color = .white
+        // rouge = danger : ses apps portent un halo rouge (pas le feu d'artifice de la victoire)
+        if phase == .combat {
+            let halo = SKShapeNode(circleOfRadius: taille * 0.64)
+            halo.strokeColor = rouge
+            halo.lineWidth = 2.5 * ks
+            halo.glowWidth = 5 * ks
+            halo.fillColor = rouge.withAlphaComponent(0.12)
+            halo.zPosition = -1
+            n.addChild(halo)
+        }
         addChild(n)
         let proj = Projectile(n, genre, v, taille * 0.42, CGFloat.random(in: -6...6), vie: taille >= 40 * ks ? 2 : 1)
         projectiles.append(proj)
@@ -942,6 +982,7 @@ final class SceneJeu: SKScene {
             // les rebonds du Dock : de plus en plus bas
             let saut = abs(sin(CGFloat(b.t) * 5.5)) * 46 * ks * CGFloat(max(0.35, 1 - b.t / 9))
             b.noeud.position = CGPoint(x: b.x, y: sol + b.noeud.size.height * 0.5 + saut)
+            b.noeud.childNode(withName: "tourne")?.zRotation -= CGFloat(dt) * 2
             if abs(hx - b.x) < 44 * ks, hy < sol + 120 * ks {
                 ramasser(b.contenu)
                 b.noeud.removeFromParent()
@@ -978,6 +1019,13 @@ final class SceneJeu: SKScene {
         halo.glowWidth = 4
         halo.zPosition = -1
         n.addChild(halo)
+        let tourne = SKShapeNode(path: CGPath(ellipseIn: CGRect(x: -37 * ks, y: -37 * ks, width: 74 * ks, height: 74 * ks), transform: nil)
+            .copy(dashingWithPhase: 0, lengths: [7 * ks, 6 * ks]))
+        tourne.strokeColor = or
+        tourne.lineWidth = 2 * ks
+        tourne.zPosition = -1
+        tourne.name = "tourne"
+        n.addChild(tourne)
         n.addChild(pastille(contenu))
         addChild(n)
         bonus = Bonus(n, x, contenu)
@@ -1111,7 +1159,14 @@ final class SceneJeu: SKScene {
         if (sens < 0 && hx - dockMin < 400 * ks) || (sens > 0 && dockMax - hx < 400 * ks) { sens = -sens }
         let vol: CGFloat = 0.85
         let v = CGVector(dx: sens * CGFloat.random(in: 360...520) * ks / vol, dy: 0.5 * g * vol)
-        tombes.append(Tombe(n, partie, v, CGFloat.random(in: -8...8)))
+        let t = Tombe(n, partie, v, CGFloat.random(in: -8...8))
+        t.anneau.strokeColor = vert
+        t.anneau.lineWidth = 3.5 * ks
+        t.anneau.glowWidth = 4 * ks
+        t.anneau.lineCap = .round
+        t.anneau.zPosition = 27
+        addChild(t.anneau)
+        tombes.append(t)
     }
 
     /// Les membres perdus : projetés loin, ils retombent sur le Dock et n'y restent qu'un instant (ils clignotent vite) ; passe
@@ -1135,13 +1190,23 @@ final class SceneJeu: SKScene {
             } else if t.t > 2.3 {
                 t.noeud.alpha = Int(t.t * 10) % 2 == 0 ? 0.35 : 1
             }
+            // l'anneau vert se vide : c'est le temps qu'il te reste
+            let reste = CGFloat(max(0, 1 - t.t / 3.1))
+            let r = t.noeud.size.width * 0.72
+            t.anneau.path = CGPath(ellipseIn: .zero, transform: nil)
+            let arc = CGMutablePath()
+            arc.addArc(center: .zero, radius: r, startAngle: .pi / 2, endAngle: .pi / 2 - reste * 2 * .pi, clockwise: true)
+            t.anneau.path = arc
+            t.anneau.position = t.noeud.position
+            t.anneau.alpha = t.noeud.alpha
             if phase == .combat, t.t > 0.6, abs(hx - t.noeud.position.x) < 40 * ks, hy < sol + 90 * ks, heros.remettre(t.partie) {
                 t.noeud.removeFromParent()
+                t.anneau.removeFromParent()
                 dire("Rattrapé !", or)
                 rattrapes += 1
                 return true
             }
-            if t.t > 3.1 { t.noeud.removeFromParent(); return true }
+            if t.t > 3.1 { t.noeud.removeFromParent(); t.anneau.removeFromParent(); return true }
             return false
         }
     }
@@ -1150,16 +1215,14 @@ final class SceneJeu: SKScene {
 
     private func gagner() {
         changer(.gagne)
+        fin = temps
         rayonX = nil
         rayonCharge = 0
+        rayon.path = nil
         bonus?.noeud.removeFromParent()
         bonus = nil
         for p in projectiles { p.noeud.removeFromParent() }
         projectiles = []
-        ecrire(titre, "Encoche libérée")
-        ecrire(sousTitre, "En \(Int(temps / 60)) min \(String(format: "%02d", Int(temps) % 60)) · espace pour rejouer · échap : menu")
-        titre.isHidden = false
-        sousTitre.isHidden = false
         // il recrache tes apps en feu d'artifice
         for n in 0..<10 {
             differer(Double(n) * 0.08) { [weak self] in
@@ -1175,13 +1238,10 @@ final class SceneJeu: SKScene {
     /// Corbeille du Dock (sa dernière place).
     private func perdre() {
         changer(.perdu)
+        fin = temps
         rayonX = nil
         rayonCharge = 0
         rayon.path = nil
-        ecrire(titre, "À la corbeille")
-        ecrire(sousTitre, "Il ne restait que la tête · espace pour rejouer · échap : menu")
-        titre.isHidden = false
-        sousTitre.isHidden = false
         if let tete = heros.morceaux[.tete] {
             let monde = heros.racine.convert(tete.position, to: self)
             tete.removeFromParent()
@@ -1204,11 +1264,6 @@ final class SceneJeu: SKScene {
             versCorbeille = nil
             eclat(b, .white)
         }
-    }
-
-    func recommencer() {
-        guard (phase == .gagne || phase == .perdu), phaseDepuis > 1 else { return }
-        NotificationCenter.default.post(name: .recommencerGulp, object: nil)
     }
 
     /// Pour la capture : où en est la partie.
@@ -1363,8 +1418,4 @@ final class SceneJeu: SKScene {
         addChild(n)
         eclats.append((n, 0))
     }
-}
-
-extension Notification.Name {
-    static let recommencerGulp = Notification.Name("recommencerGulp")
 }

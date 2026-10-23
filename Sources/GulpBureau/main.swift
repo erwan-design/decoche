@@ -6,6 +6,7 @@ import SpriteKit
 /// Une fenêtre sur l'écran principal : le jeu, transparent, au-dessus de tout (même de la barre des menus, pour que le
 /// monstre sorte de l'encoche) ; la souris passe au travers, sauf quand le menu est ouvert. Ton vrai bureau reste
 /// dessous (un Aerial continue de bouger). Au lancement, les autres apps sont masquées ; elles reviennent en quittant.
+/// Un mini menu (Menu.swift) : au lancement (Jouer), à la fin d'une partie (Rejouer), sur échap (Reprendre).
 /// Ne jamais bloquer le Mac (Erwan s'est retrouvé coincé, 24/10) :
 /// - échap ouvre le menu (reprendre, recommencer, quitter) ; ⌘Q quitte ;
 /// - si tu cliques ailleurs, le jeu s'efface, se met en pause sur son menu et te rend tes apps ; un clic sur GULP dans
@@ -25,6 +26,8 @@ final class Appli: NSObject, NSApplicationDelegate {
     private var vueJeu: SKView?
     private var bureau: Bureau?
     private let menu = MenuPause()
+    private enum Moment { case accueil, pause, fin }
+    private var moment = Moment.accueil
     private var signalSource: DispatchSourceSignal?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -55,26 +58,23 @@ final class Appli: NSObject, NSApplicationDelegate {
         vue.allowsTransparency = true
         vue.autoresizingMask = [.width, .height]
         conteneur.addSubview(vue)
-        menu.setFrameOrigin(NSPoint(x: (conteneur.bounds.width - menu.frame.width) / 2,
-                                    y: (conteneur.bounds.height - menu.frame.height) / 2))
         menu.isHidden = true
         menu.valider = { [weak self] c in self?.choix(c) }
         conteneur.addSubview(menu)
         f.contentView = conteneur
         vueJeu = vue
         fenetre = f
-        nouvellePartie(demo: args.contains("--demo"))
+        let demo = args.contains("--demo")
+        nouvellePartie(accueil: !demo, demo: demo)
 
         NSApp.hideOtherApplications(nil)
         NSApp.activate(ignoringOtherApps: true)
         f.makeKeyAndOrderFront(nil)
+        if !demo { ouvrirMenu(.accueil) }
 
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] e in
             self?.clavier(e)
             return nil
-        }
-        NotificationCenter.default.addObserver(forName: .recommencerGulp, object: nil, queue: .main) { [weak self] _ in
-            self?.nouvellePartie(demo: false)
         }
         // Ctrl-C dans le Terminal : on quitte proprement (les apps reviennent)
         signal(SIGINT, SIG_IGN)
@@ -84,10 +84,11 @@ final class Appli: NSObject, NSApplicationDelegate {
         signalSource = src
     }
 
-    private func nouvellePartie(demo: Bool) {
+    private func nouvellePartie(accueil: Bool, demo: Bool = false) {
         guard let bureau, let vueJeu else { return }
-        let scene = SceneJeu(bureau: bureau)
+        let scene = SceneJeu(bureau: bureau, accueil: accueil)
         scene.robot = demo
+        scene.finie = { [weak self] in self?.ouvrirMenu(.fin) }
         jeu = scene
         vueJeu.presentScene(scene)
     }
@@ -108,33 +109,37 @@ final class Appli: NSObject, NSApplicationDelegate {
             case 126: menu.monter()
             case 125: menu.descendre()
             case 49, 36, 76: if !e.isARepeat { choix(menu.choisi) }
-            case 53: if !e.isARepeat { choix(.reprendre) }
+            case 53: if !e.isARepeat, moment == .pause { choix(.reprendre) }
             default: break
             }
             return
         }
         if e.type == .keyDown {
-            if e.keyCode == 53 { ouvrirMenu(); return }
-            if e.keyCode == 49, !e.isARepeat { jeu.recommencer() }
+            if e.keyCode == 53 { ouvrirMenu(.pause); return }
             jeu.touches.insert(e.keyCode)
         } else {
             jeu.touches.remove(e.keyCode)
         }
     }
 
-    private func ouvrirMenu() {
-        guard let jeu, !menuOuvert else { return }
+    private func ouvrirMenu(_ m: Moment) {
+        guard let jeu, let fenetre, !menuOuvert else { return }
+        moment = m
         jeu.touches = []
-        jeu.enPause = true
-        let fini = jeu.phase == .gagne || jeu.phase == .perdu
-        menu.montrer(jeu.phase == .gagne ? "Encoche libérée" : (jeu.phase == .perdu ? "À la corbeille" : "Pause"), fini: fini)
+        jeu.enPause = m == .pause
+        let centre = NSPoint(x: fenetre.frame.width / 2, y: fenetre.frame.height / 2)
+        switch m {
+        case .accueil: menu.montrer("Le monstre de l'encoche se défend.", [.jouer, .quitter], centre: centre)
+        case .pause: menu.montrer("Pause", [.reprendre, .recommencer, .quitter], centre: centre)
+        case .fin: menu.montrer(jeu.bilan, [.rejouer, .quitter], centre: centre)
+        }
         menu.alphaValue = 0
         menu.isHidden = false
         NSAnimationContext.runAnimationGroup { c in
             c.duration = 0.16
             menu.animator().alphaValue = 1
         }
-        fenetre?.ignoresMouseEvents = false
+        fenetre.ignoresMouseEvents = false
     }
 
     private func fermerMenu() {
@@ -146,13 +151,14 @@ final class Appli: NSObject, NSApplicationDelegate {
     private func choix(_ c: MenuPause.Choix) {
         guard let jeu else { return }
         switch c {
+        case .jouer:
+            fermerMenu()
+            jeu.demarrer()
         case .reprendre:
-            let fini = jeu.phase == .gagne || jeu.phase == .perdu
             fermerMenu()
-            if fini { nouvellePartie(demo: false) }
-        case .recommencer:
+        case .rejouer, .recommencer:
             fermerMenu()
-            nouvellePartie(demo: false)
+            nouvellePartie(accueil: false)
         case .quitter:
             NSApp.terminate(nil)
         }
@@ -191,7 +197,7 @@ final class Appli: NSObject, NSApplicationDelegate {
     /// Tu as cliqué ailleurs : le jeu s'efface, en pause sur son menu, et tes apps reviennent.
     func applicationDidResignActive(_ notification: Notification) {
         guard jeu != nil else { return }
-        ouvrirMenu()
+        ouvrirMenu(.pause)
         menu.alphaValue = 1
         fenetre?.alphaValue = 0
         fenetre?.ignoresMouseEvents = true
@@ -255,8 +261,8 @@ final class Appli: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--menu") {
             // le menu d'échap au centre (sans le flou du verre, que seul l'écran sait faire : un voile sombre à la place)
             let m = MenuPause()
-            m.montrer(scene.phase == .gagne ? "Encoche libérée" : (scene.phase == .perdu ? "À la corbeille" : "Pause"),
-                      fini: scene.phase == .gagne || scene.phase == .perdu)
+            let fini = scene.phase == .gagne || scene.phase == .perdu
+            m.montrer(fini ? scene.bilan : "Pause", fini ? [.rejouer, .quitter] : [.reprendre, .recommencer, .quitter], centre: .zero)
             let rep = m.bitmapImageRepForCachingDisplay(in: m.bounds)!
             m.cacheDisplay(in: m.bounds, to: rep)
             let r = CGRect(x: (CGFloat(w) - m.bounds.width * k) / 2, y: (CGFloat(h) - m.bounds.height * k) / 2,

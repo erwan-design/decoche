@@ -13,8 +13,13 @@ Double-cliquer `build/GULP Bureau.app` (la refaire : `outils/app.sh`). Tes apps 
 est dégagé) et reviennent quand tu quittes.
 
 - **← →** : marcher sur le Dock (ta base) · **↑** : sauter · **espace** : lancer un curseur · **échap** : le menu
-- **Le menu** (retour d'Erwan : « un menu plus clair pour échap le jeu ») : un panneau de verre avec l'icône,
-  Reprendre (échap), Recommencer, Quitter GULP (⌘Q) ; ↑ ↓ et espace, ou la souris. En fin de partie, « Rejouer ».
+- **Le mini menu** (retours d'Erwan : « un menu plus clair pour échap le jeu », « quand je clique sur l'icône, un
+  mini menu avec un bouton Jouer, et pareil quand la partie est perdue ») : un panneau de verre avec l'icône, à trois
+  moments. Au lancement : **Jouer** (le monstre guette déjà ; le héros ne sort du Dock qu'après). Sur échap :
+  Reprendre, Recommencer. À la fin, un instant après (le temps de voir la tête filer à la corbeille, ou le feu
+  d'artifice) : le résultat et le temps, **Rejouer**. Quitter GULP (⌘Q) partout ; ↑ ↓ et espace, ou la souris.
+- **Un code couleur** (« j'ai du mal à faire la différence ») : **rouge** = ses apps (danger), **vert** = tes membres
+  perdus (un anneau qui se vide : le temps qu'il te reste pour les reprendre), **or** = les bonus (un anneau qui tourne).
 - **Le jeu ne bloque jamais le Mac** (Erwan s'est retrouvé coincé le 24/10) : si tu cliques ailleurs, il s'efface,
   se met en pause sur son menu et te rend tes apps ; un clic sur GULP dans le Dock le ramène. Et la sortie ne dépend
   plus de la fin d'un fondu (qui n'arrive jamais quand l'app est en arrière-plan : la cause du blocage).
@@ -71,7 +76,11 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   une image tirée de sa vidéo), sinon NSWorkspace ; cadré comme « Remplir l'écran ». Aucune autorisation demandée.
 - L'encoche : `auxiliaryTopLeftArea` / `auxiliaryTopRightArea` de NSScreen ; sans elles, une encoche de 196 pt de la
   hauteur de la barre des menus. Le monstre est à l'échelle de l'écran (×1 sur un MacBook, jusqu'à ×2,2).
-- L'icône est dessinée en code (`outils/icone.swift` → `Ressources/AppIcon.icns`) : un bureau au coucher du soleil,
+- Propositions d'icône avec la vraie tête du Finder (Erwan veut la garder) : `swift outils/icone.swift Ressources toutes`
+  → `Ressources/propositions/` (duel, finder, mascotte, et les variantes finder-* et duel-*) ; en choisir une :
+  `swift outils/icone.swift Ressources duel-gros-plan`. Attention : le visage du Finder est une marque d'Apple (risque
+  de refus à la publication sur l'App Store).
+- L'icône actuelle est dessinée en code (`outils/icone.swift` → `Ressources/AppIcon.icns`) : un bureau au coucher du soleil,
   le monstre qui pend de l'encoche, et le héros (« j'aurais mis aussi le perso ») debout sur le Dock, bras levé, qui
   lui lance un curseur. Sa tête est une tuile bleue à nous, pas le visage du Finder (une marque d'Apple : une icône
   qui la reprend serait refusée à la publication) ; son corps, des tuiles d'apps.
