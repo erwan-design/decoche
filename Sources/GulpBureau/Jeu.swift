@@ -129,7 +129,7 @@ final class SceneJeu: SKScene {
     private var guet: CGFloat = 0
     private var apparition: CGFloat
     /// Sa vie, en coups de curseur.
-    private static let pvMax: Double = 42
+    private static let pvMax: Double = 52
     private var pv = SceneJeu.pvMax
     private var blesse: Double = 0
     private var coupsCetteSortie = 0
@@ -157,6 +157,9 @@ final class SceneJeu: SKScene {
         let spin: CGFloat
         var vie: Int
         var casse: Double?
+        /// La pluie : son ombre sur le Dock, qui grandit à mesure qu'elle tombe (d'une hauteur `depuis`).
+        var ombre: SKShapeNode?
+        var depuis: CGFloat = 0
         init(_ n: SKSpriteNode, _ g: Genre, _ v: CGVector, _ r: CGFloat, _ s: CGFloat, vie: Int) {
             noeud = n; genre = g; self.v = v; rayon = r; spin = s; self.vie = vie
         }
@@ -590,6 +593,16 @@ final class SceneJeu: SKScene {
             if abs(pos.x - hx) < 70 * ks, pos.y > hy + heros.taille { menace = true }
         }
         if fuite != 0 { cible = hx + fuite * 300 }
+        // la pluie : il lit les ombres et file dans le trou le plus proche
+        let colonnes = projectiles.filter { $0.genre == .pluie && $0.casse == nil }.map { $0.noeud.position.x }.sorted()
+        if colonnes.count > 1 {
+            var meilleur: CGFloat?
+            for (a, b) in zip(colonnes, colonnes.dropFirst()) where b - a > 100 * ks {
+                let m = (a + b) / 2
+                if meilleur == nil || abs(m - hx) < abs(meilleur! - hx) { meilleur = m }
+            }
+            if let m = meilleur { cible = m }
+        }
         if let rx = rayonX, abs(rx - hx) < 170 * ks, (rx - hx) * rayonSens < 0 { saute = true }
         let dessous = abs(hx - cx) < 60 * ks
         let tire: Bool
@@ -853,10 +866,14 @@ final class SceneJeu: SKScene {
     private func attaquer(_ dt: Double) {
         avantAttaque -= dt
         ouverture += ((avantAttaque < 0.3 ? 1 : 0.15) - ouverture) * CGFloat(min(1, dt * 10))
-        guard avantAttaque <= 0, rayonX == nil, rayonCharge <= 0 else { return }
-        avantAttaque = [1.25, 1.05, 0.98][colere - 1]
+        // pendant la pluie, il ne lance rien d'autre (Erwan : « on a le sentiment que c'est impossible à éviter »)
+        let pluie = projectiles.contains { $0.genre == .pluie && $0.casse == nil }
+        guard avantAttaque <= 0, rayonX == nil, rayonCharge <= 0, !pluie else { return }
+        avantAttaque = [1.15, 0.98, 0.9][colere - 1]
         var tirages: [(Int, Double)] = [(0, 3), (1, tombes.isEmpty ? 1.6 : 4)]
-        if colere >= 2 { tirages += [(2, 1.4)] }
+        // et il ne la déclenche pas avec des apps encore en vol
+        let enVol = projectiles.contains { $0.casse == nil && $0.t < 5.6 }
+        if colere >= 2, !enVol { tirages += [(2, 1.4)] }
         if colere >= 3 { tirages += [(3, 1.1)] }
         var r = Double.random(in: 0..<tirages.reduce(0) { $0 + $1.1 })
         var choix = 0
@@ -877,16 +894,29 @@ final class SceneJeu: SKScene {
                 ?? lances.filter { $0.etat == .retombe || $0.etat == .plante }.randomElement().map { atterrissage($0) } ?? hx
             cloche(vers: x)
         case 2:
-            // une pluie d'icônes autour de toi
-            for n in 0..<(5 + 3 * colere) {
-                differer(Double(n) * 0.08) { [weak self] in
+            // une pluie d'icônes en colonnes autour de toi, avec un trou pour passer : leurs ombres sur le Dock le montrent
+            let pas = 62 * ks
+            let n = 9 + 2 * colere
+            let x0 = max(dockMin + 20 * ks, min(dockMax - 20 * ks - CGFloat(n - 1) * pas, hx - CGFloat(n - 1) / 2 * pas))
+            let trou = Int.random(in: 1...(n - 3))
+            for i in 0..<n where i != trou && i != trou + 1 {
+                let x = x0 + CGFloat(i) * pas
+                differer(Double.random(in: 0...0.2)) { [weak self] in
                     guard let self, self.phase == .combat else { return }
-                    let x = max(self.dockMin, min(self.dockMax, self.hx + CGFloat.random(in: -460...460) * self.ks))
-                    self.lancer(.pluie, depuis: CGPoint(x: x, y: self.size.height - self.bureau.barreMenus - 10),
-                                v: CGVector(dx: CGFloat.random(in: -40...40), dy: -CGFloat.random(in: 120...240) * self.ks),
-                                taille: 30 * self.ks)
+                    let haut = self.size.height - self.bureau.barreMenus - 10
+                    let p = self.lancer(.pluie, depuis: CGPoint(x: x, y: haut), v: CGVector(dx: 0, dy: -110 * self.ks), taille: 30 * self.ks)
+                    p.depuis = haut
+                    let o = SKShapeNode(ellipseOf: CGSize(width: 40 * self.ks, height: 10 * self.ks))
+                    o.fillColor = NSColor.black.withAlphaComponent(0.55)
+                    o.strokeColor = .clear
+                    o.position = CGPoint(x: x, y: self.sol + 3 * self.ks)
+                    o.zPosition = 25
+                    o.setScale(0.2)
+                    self.addChild(o)
+                    p.ombre = o
                 }
             }
+            avantAttaque = 1.4
         default:
             // furieux : ses yeux chargent, puis le rayon balaie le Dock ; il faut le sauter
             rayonCharge = 0.8
@@ -928,6 +958,7 @@ final class SceneJeu: SKScene {
                 p.casse = c2
                 p.noeud.setScale(1 + CGFloat(c2) * 3)
                 p.noeud.alpha = max(0, 1 - CGFloat(c2 / 0.16))
+                p.ombre?.removeFromParent()
                 if c2 > 0.16 { p.noeud.removeFromParent(); return true }
                 return false
             }
@@ -936,6 +967,17 @@ final class SceneJeu: SKScene {
             p.noeud.position.x += p.v.dx * CGFloat(dt)
             p.noeud.position.y += p.v.dy * CGFloat(dt)
             p.noeud.zRotation += p.spin * CGFloat(dt)
+            // la pluie : son ombre grandit à mesure qu'elle tombe ; elle s'écrase sur le Dock
+            if let o = p.ombre {
+                let u = 1 - max(0, min(1, (p.noeud.position.y - sol) / max(1, p.depuis - sol)))
+                o.setScale(0.2 + 0.8 * u)
+                o.alpha = 0.35 + 0.65 * u
+            }
+            if p.genre == .pluie, p.noeud.position.y - p.rayon < sol {
+                p.ombre?.removeFromParent()
+                casser(p)
+                return false
+            }
             // elle rebondit sur le Dock, deux fois, puis s'efface
             if p.noeud.position.y - p.rayon < sol, p.v.dy < 0 {
                 p.noeud.position.y = sol + p.rayon
@@ -951,6 +993,7 @@ final class SceneJeu: SKScene {
                 touche(depuis: p.noeud.position)
                 eclat(p.noeud.position, rouge)
                 p.noeud.removeFromParent()
+                p.ombre?.removeFromParent()
                 return true
             }
             return false
@@ -1146,7 +1189,7 @@ final class SceneJeu: SKScene {
 
     private func touche(depuis p: CGPoint) {
         guard intouchable <= 0, phase == .combat else { return }
-        intouchable = 1.8
+        intouchable = 1.3
         coupsRecus += 1
         guard let (partie, n) = heros.perdre() else {
             perdre()
@@ -1164,6 +1207,7 @@ final class SceneJeu: SKScene {
         let vol: CGFloat = 0.85
         let v = CGVector(dx: sens * CGFloat.random(in: 360...520) * ks / vol, dy: 0.5 * g * vol)
         tombes.append(Tombe(n, partie, v, CGFloat.random(in: -8...8)))
+        heros.fantome(partie, true)
     }
 
     /// Les membres perdus : projetés loin, ils retombent sur le Dock et n'y restent qu'un instant (ils clignotent vite) ; passe
@@ -1184,16 +1228,20 @@ final class SceneJeu: SKScene {
                     t.spin *= 0.5
                     if t.v.dy < 120 * ks { t.pose = true }
                 }
-            } else if t.t > 2.3 {
-                t.noeud.alpha = Int(t.t * 10) % 2 == 0 ? 0.35 : 1
+            } else {
+                // posé, il se redresse et rebondit, comme une app du Dock qui réclame ton attention : « reprends-moi »
+                let r = t.noeud.zRotation.truncatingRemainder(dividingBy: 2 * .pi)
+                t.noeud.zRotation = r - (r > .pi ? r - 2 * .pi : (r < -.pi ? r + 2 * .pi : r)) * CGFloat(min(1, dt * 12))
+                t.noeud.position.y = sol + t.noeud.size.height * 0.45 + abs(sin(CGFloat(t.t) * 7)) * 22 * ks
+                if t.t > 1.9 { t.noeud.alpha = Int(t.t * 10) % 2 == 0 ? 0.35 : 1 }
             }
-            if phase == .combat, t.t > 0.6, abs(hx - t.noeud.position.x) < 40 * ks, hy < sol + 90 * ks, heros.remettre(t.partie) {
+            if phase == .combat, t.t > 0.6, abs(hx - t.noeud.position.x) < 48 * ks, hy < sol + 100 * ks, heros.remettre(t.partie) {
                 t.noeud.removeFromParent()
                 dire("Rattrapé !", or)
                 rattrapes += 1
                 return true
             }
-            if t.t > 3.1 { t.noeud.removeFromParent(); return true }
+            if t.t > 2.6 { t.noeud.removeFromParent(); heros.fantome(t.partie, false); return true }
             return false
         }
     }
@@ -1208,7 +1256,7 @@ final class SceneJeu: SKScene {
         rayon.path = nil
         bonus?.noeud.removeFromParent()
         bonus = nil
-        for p in projectiles { p.noeud.removeFromParent() }
+        for p in projectiles { p.noeud.removeFromParent(); p.ombre?.removeFromParent() }
         projectiles = []
         // il recrache tes apps en feu d'artifice
         for n in 0..<10 {
@@ -1258,7 +1306,7 @@ final class SceneJeu: SKScene {
         let partis = lances.map { "\($0.etat)" }
         return "phase \(phase) · \(Int(temps)) s · colère \(colere) · monstre \(Int(max(0, pv))) PV (\(etat)\(gele > 0 ? ", il rame" : "")) · "
             + "héros \(heros.restants.count) membres, \(coupsRecus) coups reçus, \(rattrapes) rattrapés\(tombes.isEmpty ? "" : " (\(tombes.count) au sol)")"
-            + " · curseurs \(enMain)/\(possedes) en main \(partis)" + (boost == .aucun ? "" : " · boost \(boost)") + (rouesLancees > 0 ? " · roues \(rouesQuiTouchent)/\(rouesLancees)" : "") + (bonus.map { " · bonus \($0.contenu)" } ?? "")
+            + " · curseurs \(enMain)/\(possedes) en main \(partis)" + (boost == .aucun ? "" : " · boost \(boost)") + (rouesLancees > 0 ? " · roues \(rouesQuiTouchent)/\(rouesLancees)" : "") + (projectiles.contains { $0.genre == .pluie && $0.casse == nil } ? " · pluie" : "") + (bonus.map { " · bonus \($0.contenu)" } ?? "")
     }
 
     // MARK: Dessin

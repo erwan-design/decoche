@@ -46,11 +46,15 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   qu'un liseré noir sous l'encoche, avec ses yeux (l'encoche d'un MacBook n'a pas de pixels). Trop touché, il rentre
   plus tôt. Trois colères selon sa vie (42 coups de curseur).
 - **Il te balance tes apps d'en haut** : en cloche sur toi (la première là où tu vas), ou sur ce que tu as laissé sur
-  le Dock (tes curseurs, un membre perdu : aller les chercher est un risque) ; une pluie d'icônes ; furieux, le rayon de
+  le Dock (tes curseurs, un membre perdu : aller les chercher est un risque) ; une pluie d'icônes, en colonnes avec un
+  trou pour passer, leurs ombres sur le Dock pour le voir venir, et rien d'autre pendant ce temps (retour d'Erwan :
+  « on a le sentiment que c'est impossible à éviter ») ; elles s'écrasent sur le Dock ; furieux, le rayon de
   ses yeux balaie le Dock (à sauter). Les apps qui sortaient du Dock sont retirées (Erwan n'en était pas sûr).
-- **Tes vies se voient sur toi** : chaque coup te fait perdre un membre, projeté loin sur le Dock ; il t'y attend un
-  court instant : passe dessus pour le remettre (« trouver un moyen de récupérer des membres »). **Sans jambes, tu te
-  tasses sur le Dock** (plus lent, tu sautes moins haut) ; sans torse, la tête seule roule sur le Dock.
+- **Tes vies se voient sur toi** : chaque coup te fait perdre un membre, projeté loin sur le Dock. Pour qu'on voie
+  qu'il se récupère (« on ne distingue pas que l'on peut récupérer un membre ») : posé, il se redresse et rebondit
+  comme une app du Dock qui réclame ton attention, et ton héros garde sa place vide, une silhouette en pointillés qui
+  pulse. Passe dessus pour le remettre, vite (il clignote, puis disparaît). **Sans jambes, tu te tasses sur le Dock**
+  (plus lent, tu sautes moins haut) ; sans torse, la tête seule roule sur le Dock.
 - **Les boosts de tes curseurs** (Erwan : « les bonus, je parle de boosts de notre arme, des curseurs ») : une app de
   ton Dock rebondit parfois avec une pastille rouge, comme une notification ; la pastille dit ce qu'elle donne ; passe
   dessus. Tu lances toujours tes curseurs, et tu vas toujours les reprendre, mais ils changent :

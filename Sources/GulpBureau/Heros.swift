@@ -22,6 +22,10 @@ final class Heros {
     static let ordre: [Partie] = [.brasD, .brasG, .jambeD, .jambeG, .torse]
     /// 0 debout, 1 tassé sur le Dock (il n'a plus de jambes).
     private var affaisse: CGFloat = 0
+    /// La place vide d'un membre qu'on peut encore aller rechercher : une silhouette en pointillés qui pulse (Erwan :
+    /// « on ne distingue pas que l'on peut récupérer un membre »).
+    private var fantomes: [Partie: SKShapeNode] = [:]
+    private var pouls: CGFloat = 0
 
     init(echelle s: CGFloat) {
         tailles = [.tete: 50 * s, .torse: 40 * s, .brasG: 25 * s, .brasD: 25 * s, .jambeG: 27 * s, .jambeD: 27 * s]
@@ -74,6 +78,32 @@ final class Heros {
             n.position = pos
             n.zRotation = angle
         }
+        pouls += 0.13
+        for (p, f) in fantomes {
+            let (pos, angle) = place(p, marche: m, enLAir: enLAir)
+            f.position = pos
+            f.zRotation = angle
+            f.alpha = 0.45 + 0.4 * sin(pouls)
+        }
+    }
+
+    /// Montre (ou retire) la place vide de ce membre.
+    func fantome(_ p: Partie, _ visible: Bool) {
+        if visible, fantomes[p] == nil, morceaux[p] == nil {
+            let t = tailles[p]!
+            let forme = CGPath(roundedRect: CGRect(x: -t / 2, y: -t / 2, width: t, height: t), cornerWidth: t * 0.24, cornerHeight: t * 0.24,
+                               transform: nil)
+            let f = SKShapeNode(path: forme.copy(dashingWithPhase: 0, lengths: [t * 0.13, t * 0.09]))
+            f.strokeColor = .white
+            f.lineWidth = max(1.5, t * 0.06)
+            f.lineCap = .round
+            f.zPosition = 0.5
+            racine.addChild(f)
+            fantomes[p] = f
+        } else if !visible {
+            fantomes[p]?.removeFromParent()
+            fantomes[p] = nil
+        }
     }
 
     /// Le haut de sa tête, relatif aux pieds : sa taille du moment.
@@ -92,6 +122,7 @@ final class Heros {
     @discardableResult
     func remettre(_ p: Partie) -> Bool {
         guard p != .tete, morceaux[p] == nil else { return false }
+        fantome(p, false)
         ajouter(p)
         restants.append(p)
         restants.sort { Heros.ordre.firstIndex(of: $0)! < Heros.ordre.firstIndex(of: $1)! }
