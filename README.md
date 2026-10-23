@@ -11,15 +11,25 @@ Double-cliquer `build/GULP Bureau.app` (la refaire : `outils/app.sh`). Tes apps 
 est dégagé) et reviennent quand tu quittes (**échap** ou ⌘Q). Si tu cliques ailleurs, le jeu se met en pause.
 
 - **← →** : bouger ton curseur (le pointeur de la souris, devenu vaisseau, au-dessus du Dock)
-- **espace** : tirer
+- **espace** : tirer (deux tirs à l'écran au plus)
 
-Le monstre coule de l'encoche, puis sa langue va chercher des paquets de pixels du fond, n'importe où : ils
-s'envolent dans sa gueule et laissent le vide. Sa peau noire est **blindée** (les tirs ricochent) ; il n'est
-vulnérable que **gueule ouverte**, quand il mord. **Couper sa langue** pendant qu'il mord lui fait plus mal, et ce
-qu'il emportait retombe à sa place. Chaque coup le fait recracher des pixels, qui se reposent où ils étaient. Il te
-lance des **notifications** (Messages, Mail, Calendrier…) qui tombent : les esquiver, ou les tirer pour les balayer.
-Plus de 60 % du fond mangé ou trois notifications reçues : **Englouti**. Le vider : **Bureau sauvé**, et le fond se
-recompose.
+## Game design (après les retours d'Erwan du 23/10)
+
+Retours : « il faudrait que le monstre balance des trucs qu'on doit éviter », « à la Space Invaders », « pas un
+copié-collé de la version mobile : son propre gameplay ; l'idée de base, c'est se servir de l'encoche », « ne pas
+faire grossir le monstre ». Donc :
+
+- **L'encoche est l'adversaire** : pas de visage ni de langue (c'était GULP iPhone), un trou noir qui ne change
+  jamais de taille.
+- **Elle s'ouvre et relâche des vagues** d'envahisseurs en pixel art (`Formation.swift`) : ils se rangent, avancent de
+  gauche à droite, descendent d'un cran à chaque bord, accélèrent quand il en reste peu, et larguent des bombes
+  droit dessous (le plus bas de chaque colonne).
+- **Entre deux vagues, elle bâille** : elle s'ouvre (on la voit venir) et crache une petite rafale sous elle. Un tir
+  dans le gouffre ouvert la referme net et coupe la rafale (+50) : le risque payant, rester au centre.
+- **Vies** : une bombe reçue ou une vague qui atteint le Dock en coûte une ; une offerte toutes les trois vagues.
+  Plus de vies : elle **aspire ton fond d'écran**, rangée après rangée, dans l'encoche.
+- **Les bombes ratées brûlent le fond d'écran** : il garde les cicatrices de la bataille.
+- **Sans fin** : vagues de plus en plus larges et rapides, score, record (UserDefaults).
 
 ## Comment ça tient sur le vrai bureau
 
@@ -38,9 +48,9 @@ recompose.
 swift build -c release
 .build/release/GulpBureau --capture image.png --secondes 30 [--sans-tir]
 ```
-Le robot joue (il court couper la langue, tire quand la gueule s'ouvre) ; l'image montre le fond et le jeu, la
-barre des menus et le Dock en silhouettes. Autres options : `--sans-cacher` (ne masque pas les apps), `--demo` (le
+Le robot joue (il vise en avance la colonne libre la plus proche, freine devant les bombes) ; l'image montre le fond
+et le jeu, la barre des menus et le Dock en silhouettes ; la console donne l'état de la partie. Autres options : `--sans-cacher` (ne masque pas les apps), `--demo` (le
 robot joue en vrai).
 
-Mesures (robot, écran 3440 × 1440) : sans tirer, perdu vers 40 s ; en tirant, gagné vers 3 min 30, le fond descendu
-à 55 % en chemin.
+Mesures (robot, écran 3440 × 1440) : il nettoie la vague 1 en 10 s et tient jusqu'aux vagues 2 à 4 (1 à 2 min) ;
+il perd ses vies sur les bombes, jamais au Dock. Un joueur devrait aller plus loin : à régler en jouant.
