@@ -10,7 +10,7 @@ le concept tient sur tous les Mac.
 Double-cliquer `build/GULP Bureau.app` (la refaire : `outils/app.sh`). Tes apps sont masquées au lancement (le bureau
 est dégagé) et reviennent quand tu quittes (**échap** ou ⌘Q). Si tu cliques ailleurs, le jeu se met en pause.
 
-- **← →** : marcher sur le Dock · **↑** : sauter · **espace** : tirer
+- **← →** : marcher sur le Dock (ta base) · **↑** : sauter · **↓** : se baisser · **espace** : tirer
 
 ## Le jeu (brief d'Erwan du 23/10, après quatre essais refusés)
 
@@ -19,14 +19,21 @@ elle ; il se défend, nous on doit le détruire ; flèches et espace ; le person
 Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le personnage vient de ton Mac.
 
 - **Ton héros** (`Heros.swift`) : la tête Finder, le corps fait des premières apps de ton Dock (torse, bras,
-  jambes). Au lancement, les icônes jaillissent du Dock et s'assemblent. Chaque Mac a son héros.
-- **Tes vies se voient sur lui** : chaque coup lui fait perdre un membre, qui tombe et rebondit sur le Dock ; sans
-  membres, le coup suivant emporte la tête (elle s'envole dans l'encoche : « Avalé »).
-- **Le monstre** fait corps avec l'encoche (taille fixe). Il se défend : il sort pour attaquer, puis se cache dans
-  l'encoche (invulnérable ; ses yeux guettent) ; trop touché, il rentre plus tôt. Trois colères selon sa vie.
-- **Ses attaques** : il te crache tes apps (les icônes de ton Dock) en cloche, elles rebondissent ; une pluie
-  d'icônes ; furieux, le rayon de ses yeux balaie le Dock (à sauter). Tes tirs font éclater ce qu'il lance.
-- **Gagné** : « Encoche libérée », il recrache tes apps en feu d'artifice. Un combat d'environ 1 min 30.
+  jambes). Au lancement, les icônes jaillissent de leur place dans le Dock et s'assemblent. Chaque Mac a son héros.
+- **Le Dock est ta base** : tu ne te déplaces que dessus (sa largeur, à peu près).
+- **Tes vies se voient sur lui** : chaque coup lui fait perdre un membre ; sans membres, le coup suivant emporte la
+  tête (« Avalé »).
+- **Ton canon chauffe** : la tête Finder rougit, puis surchauffe (plus de tir 1,3 s). Retour d'Erwan : rester dessous
+  en tirant sans arrêt faussait tout ; et tes tirs n'arrêtent plus ce qu'il lance : il faut esquiver.
+- **Le monstre** fait corps avec l'encoche (taille fixe). Il sort pour attaquer, puis se cache ; caché, il ne laisse
+  qu'un liseré noir sous l'encoche, avec ses yeux (l'encoche d'un MacBook n'a pas de pixels). Trop touché, il rentre
+  plus tôt. Trois colères selon sa vie.
+- **Il lance tes apps en courbe** (retour d'Erwan) : par le côté, elles reviennent en rasant le Dock (**saute**) ou à
+  hauteur de tête (**baisse-toi**) ; en cloche, elles retombent où tu es (**décale-toi**) ; puis deux courbes de
+  suite, une pluie d'icônes ; furieux, le rayon de ses yeux balaie le Dock (à sauter).
+- **Les bonus du Dock** : une app de ton Dock rebondit parfois (comme quand elle réclame ton attention) ; passe
+  dessus : tir triple, tir rapide sans surchauffe, méga-tirs, ou, s'il te manque un membre, elle le remplace.
+- **Gagné** : « Encoche libérée », il recrache tes apps en feu d'artifice.
 
 ## Comment ça tient sur le vrai bureau
 
@@ -45,6 +52,6 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
 swift build -c release
 .build/release/GulpBureau --capture image.png --secondes 30
 ```
-Le robot joue (sous le monstre quand il sort, il fuit ce qui tombe sur lui, saute le rayon) ; la console donne
-l'état. Mesures (écran 3440 × 1440) : il gagne vers 1 min 30 avec 0 ou 1 membre, ou perd vers 1 min 40 : à peu près
-une chance sur deux.
+Le robot joue (il saute ce qui rase, se baisse sous ce qui vole haut, se décale, ramasse les bonus, tire sans
+surchauffer) ; la console donne l'état. Mesures (écran 3440 × 1440) : un combat de 1 min 30 à 2 min 30 ; le robot
+gagne parfois au bord de la défaite, perd souvent.
