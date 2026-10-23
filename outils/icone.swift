@@ -14,7 +14,7 @@ import AppKit
 
 let args = CommandLine.arguments
 let dossier = URL(fileURLWithPath: args.count > 1 ? args[1] : "Ressources")
-let choix = args.count > 2 ? args[2] : "duel"
+let choix = args.count > 2 ? args[2] : "gros-plan-menace"
 let S: CGFloat = 1024
 let espace = CGColorSpace(name: CGColorSpace.sRGB)!
 let cadre = CGRect(x: 100, y: 100, width: 824, height: 824)

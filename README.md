@@ -84,10 +84,9 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   `swift outils/icone.swift Ressources gros-plan-furieux`. Erwan penche pour le gros plan, « trop gentil » : versions
   gros-plan-menace, gros-plan-furieux, gros-plan-ombre. Attention : le visage du Finder est une marque d'Apple (risque
   de refus à la publication sur l'App Store).
-- L'icône actuelle est dessinée en code (`outils/icone.swift` → `Ressources/AppIcon.icns`) : un bureau au coucher du soleil,
-  le monstre qui pend de l'encoche, et le héros (« j'aurais mis aussi le perso ») debout sur le Dock, bras levé, qui
-  lui lance un curseur. Sa tête est une tuile bleue à nous, pas le visage du Finder (une marque d'Apple : une icône
-  qui la reprend serait refusée à la publication) ; son corps, des tuiles d'apps.
+- L'icône, choisie par Erwan (24/10) : **le gros plan menaçant** (`gros-plan-menace`, par défaut de
+  `swift outils/icone.swift Ressources`) : le monstre de l'encoche, sourcils froncés et gueule pleine de dents, au-dessus
+  du héros (la vraie tête du Finder, le corps en tuiles d'apps) qui lui lance un curseur, sur un ciel de fin de jour.
 
 ## Pour vérifier sans rien afficher
 
