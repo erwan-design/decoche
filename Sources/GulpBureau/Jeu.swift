@@ -1,180 +1,140 @@
 import AppKit
 import SpriteKit
 
-/// Le jeu, par-dessus le bureau (fenêtre transparente au-dessus même de la barre des menus).
+/// « Grimpe à l'encoche » (23/10, choix d'Erwan après « trop copié sur Space Invaders »).
 ///
-/// Game design (23/10, après les retours d'Erwan : « il faudrait que le monstre balance des trucs qu'on doit éviter »,
-/// « à la Space Invaders », « pas un copié-collé de la version mobile : son propre gameplay ; l'idée de base, c'est
-/// se servir de l'encoche ») : l'ENCOCHE est l'adversaire. Pas de visage, pas de langue : un trou noir en haut de
-/// l'écran.
-/// - Elle s'ouvre et relâche des vagues d'envahisseurs en pixels, qui se rangent en formation et descendent.
-/// - Elle ne grossit jamais (Erwan, 23/10 : « ne pas faire grossir le monstre ») : une encoche reste une encoche.
-/// - Une vague qui atteint ton Dock te coûte une vie ; une bombe aussi. Plus de vies : elle aspire ton bureau.
-/// - Ta riposte : abattre les envahisseurs (deux tirs à l'écran au plus), et tirer DANS l'encoche quand elle s'ouvre :
-///   elle se referme net et sa rafale s'arrête (+50). Le risque payant : rester au centre, sous ce qu'elle crache.
-/// - Les bombes qui te ratent brûlent le fond d'écran : il garde les cicatrices de la bataille.
-/// - Sans fin : des vagues de plus en plus larges et rapides, un score, un record.
-/// Les mouvements sont calculés à la main (`avancer`) : la capture peut rejouer une partie.
+/// L'encoche fuit : elle laisse tomber des gouttes de noir qui brûlent ton fond d'écran. Bouchon, un petit bouchon de
+/// liège à pattes, part du Dock pour aller la boucher. Il marche tout seul (façon Lemmings) : il saute sur ce qu'il
+/// peut atteindre, fait demi-tour devant un mur ou un vide trop grand. Le terrain, ce sont TES fenêtres : tu les
+/// déplaces à la souris pour lui bâtir un chemin ; s'il est debout sur une fenêtre, tu l'emportes avec (trop brusque,
+/// il tombe). Tes fenêtres sont aussi tes parapluies : une goutte sur Bouchon le fait chuter, une goutte sur le bureau
+/// nu brûle le fond. Bouchon dans l'encoche : la fuite s'arrête, il ressort d'un « pop », la manche suivante fuit plus
+/// fort. La moitié du fond brûlée : elle aspire le reste. L'encoche ne grossit jamais (Erwan).
 final class SceneJeu: SKScene {
-    enum Phase { case arrivee, jeu, perdu }
+    enum Phase { case arrivee, route, bouche, perdu }
 
     let bureau: Bureau
     let papier: ScenePapier
     var touches: Set<UInt16> = []
-    var robot = false
-    var robotSansTir = false
-    var enPause = false { didSet { pauseLabel.isHidden = !enPause } }
+    /// Capture : des fenêtres inventées à la place des vraies (un escalier jusqu'à l'encoche).
+    var fenetresFictives: [Fenetre]?
+    var enPause = false
+    /// Le panneau d'infos (score, record) : il est dans une fenêtre à part, cliquable.
+    var surInfos: ((String) -> Void)?
     private(set) var phase = Phase.arrivee
     private var temps: Double = 0
     private var dernier: TimeInterval = 0
-    /// À l'échelle de l'écran : un MacBook = 1, un grand écran jusqu'à 2,2.
     private let k: CGFloat
+    private let ks: CGFloat
+
+    // MARK: Le terrain
+    private var fenetres: [Fenetre] = []
+    private var avantLecture: Double = 0
+    private static let sol = -1
+
+    // MARK: Bouchon
+    private let perso = SKSpriteNode()
+    private let textures: [SKTexture]
+    private let taillePerso: CGSize
+    /// Ses pieds (milieu bas).
+    private var p = CGPoint.zero
+    private var v = CGVector.zero
+    private var sens: CGFloat = 1
+    private var auSol = false
+    private var support: Int?
+    private var etourdi: Double = 0
+    private var marche: Double = 0
+    private var depart = 0
 
     // MARK: L'encoche
     private let encoche = SKShapeNode()
-    private let gouffre = SKShapeNode()
-    private let lueur = SKShapeNode()
-    /// 0 → 1 : elle s'ouvre (le gouffre sous la barre des menus) ; elle se referme d'elle-même.
-    private var ouverture: CGFloat = 0
-    private var ouverteJusqua: Double = 0
-    /// Sur un Mac sans encoche, elle se dessine d'abord (0 → 1).
+    private let liege = SKShapeNode()
     private var apparition: CGFloat
-    private var secousse: Double = 0
-    private var prochainBaillement: Double = 7
-    /// La fin : ton fond d'écran aspiré dans l'encoche, du haut vers le bas (0 → 1).
+    private var bouchee: Double = 0
+    private var manche = 1
+    private var bouchons = 0
+    private var record = UserDefaults.standard.integer(forKey: "record-bouchons")
+    private final class Goutte {
+        let noeud: SKShapeNode
+        var vy: CGFloat
+        init(_ n: SKShapeNode, _ vy: CGFloat) { noeud = n; self.vy = vy }
+    }
+    private var gouttes: [Goutte] = []
+    private var avantGoutte: Double = 2
+    private var eclats: [(SKShapeNode, Double)] = []
     private var aspiration: CGFloat = 0
     private var aspires: [(SKSpriteNode, CGPoint, Double)] = []
-    /// Les projectiles à retirer en fin d'image (on ne vide pas la liste pendant qu'on la parcourt).
-    private var nettoyer = false
-
-    // MARK: Ses envahisseurs
-    private var formation: Formation?
-    private var vague = 0
-    private var avantVague: Double = 1.6
-    private var avantBombe: Double = 1.5
-
-    // MARK: Toi
-    private let vaisseau = SKShapeNode()
-    private var x: CGFloat = 0
-    private var vx: CGFloat = 0
-    private var rechargement: Double = 0
-    private var vies = 3
-    private var intouchable: Double = 0
-    private var lasers: [SKShapeNode] = []
-    private var score = 0
-    private var record = UserDefaults.standard.integer(forKey: "record")
-
-    private final class Projectile {
-        let noeud: SKNode
-        var v: CGVector
-        let rayon: CGFloat
-        var t: Double = 0
-        init(_ n: SKNode, _ v: CGVector, rayon: CGFloat) { noeud = n; self.v = v; self.rayon = rayon }
-    }
-    private var projectiles: [Projectile] = []
-    /// Pour la capture : ce qui t'a coûté tes vies.
-    private var pertesBombe = 0
-    private var pertesDock = 0
-    private var eclats: [(SKShapeNode, Double)] = []
-    private var differes: [(Double, () -> Void)] = []
 
     // MARK: Ce qu'on lit
-    private let vieNoeuds = [SKShapeNode(), SKShapeNode(), SKShapeNode()]
-    private let infos = SKLabelNode()
-    private let scoreLabel = SKLabelNode()
     private let titre = SKLabelNode()
     private let sousTitre = SKLabelNode()
     private let aide = SKLabelNode()
-    private let pauseLabel = SKLabelNode()
     private let annonce = SKLabelNode()
-    private var finDepuis: Double = 0
+    private var annonceJusqua: Double = 0
 
     private let rouge = NSColor(srgbRed: 1, green: 0.30, blue: 0.24, alpha: 1)
-    private let braise = NSColor(srgbRed: 0.42, green: 0.05, blue: 0.08, alpha: 1)
-    private let cyan = NSColor(srgbRed: 0.35, green: 0.95, blue: 1, alpha: 1)
 
     init(bureau: Bureau, papier: ScenePapier) {
         self.bureau = bureau
         self.papier = papier
         apparition = bureau.vraie ? 1 : 0
         k = max(1, min(2.2, bureau.taille.width / 1600))
+        ks = min(1.5, k)
+        let pixel = 3.4 * min(1.5, k)
+        textures = SceneJeu.motifs.map { SceneJeu.texture($0, pixel: pixel) }
+        taillePerso = CGSize(width: 10 * pixel, height: 11 * pixel)
         super.init(size: bureau.taille)
         backgroundColor = .clear
         scaleMode = .resizeFill
-        x = size.width / 2
         construire()
+        placerAuDepart()
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
-    private var sol: CGFloat { bureau.hautDock > 8 ? bureau.hautDock + 18 : 46 }
-    private var largeur: CGFloat { bureau.encoche.width }
-    /// Le centre du gouffre, sous la barre des menus.
-    private var bouche: CGPoint { CGPoint(x: bureau.encoche.midX, y: bureau.encoche.minY - 6) }
+    private var plancher: CGFloat { bureau.hautDock > 8 ? bureau.hautDock : 0 }
+    private var g: CGFloat { 2100 * ks }
+    private var vitesse: CGFloat { 72 * ks }
+    private var hauteurSaut: CGFloat { 150 * ks }
+    private var marcheMax: CGFloat { 10 * ks }
 
     // MARK: Construction
 
     private func construire() {
-        gouffre.fillColor = .black
-        gouffre.strokeColor = .clear
-        gouffre.zPosition = 10
-        addChild(gouffre)
-        lueur.fillColor = braise
-        lueur.strokeColor = .clear
-        lueur.zPosition = 12
-        lueur.alpha = 0
-        addChild(lueur)
         encoche.fillColor = .black
         encoche.strokeColor = .clear
         encoche.zPosition = 11
         addChild(encoche)
-
-        // le curseur de la souris, devenu vaisseau : il tire par sa pointe
-        let contour: [(CGFloat, CGFloat)] = [(0, 0), (0, -17), (4, -13), (7, -20), (9.4, -19), (6.4, -12.2), (12, -12.2)]
-        let fleche = CGMutablePath()
-        fleche.addLines(between: contour.map { CGPoint(x: $0.0 * 2, y: $0.1 * 2) })
-        fleche.closeSubpath()
-        vaisseau.path = fleche
-        vaisseau.fillColor = .white
-        vaisseau.strokeColor = .black
-        vaisseau.lineWidth = 2.2
-        vaisseau.lineJoin = .round
-        vaisseau.zPosition = 30
-        vaisseau.setScale(min(1.4, k))
-        addChild(vaisseau)
-        for (n, v) in vieNoeuds.enumerated() {
-            v.path = fleche
-            v.setScale(0.45)
-            v.fillColor = .white
-            v.strokeColor = .black
-            v.lineWidth = 3
-            v.position = CGPoint(x: 26 + CGFloat(n) * 16, y: sol - 4)
-            v.zPosition = 40
-            addChild(v)
-        }
-        etiquette(infos, 13, .semibold)
-        infos.horizontalAlignmentMode = .left
-        infos.position = CGPoint(x: 80, y: sol - 22)
-        etiquette(scoreLabel, 13, .semibold)
-        scoreLabel.horizontalAlignmentMode = .right
-        scoreLabel.position = CGPoint(x: size.width - 24, y: sol - 22)
-        etiquette(titre, 72, .black)
-        titre.position = CGPoint(x: size.width / 2, y: size.height * 0.52)
+        // Bouchon planté dans l'encoche : son bout de liège dépasse dessous
+        liege.fillColor = NSColor(srgbRed: 0.79, green: 0.57, blue: 0.37, alpha: 1)
+        liege.strokeColor = .black
+        liege.lineWidth = 2
+        liege.zPosition = 12
+        liege.isHidden = true
+        addChild(liege)
+        perso.size = taillePerso
+        perso.anchorPoint = CGPoint(x: 0.5, y: 0)
+        perso.texture = textures[0]
+        perso.zPosition = 30
+        addChild(perso)
+        etiquette(titre, 64, .black)
+        titre.position = CGPoint(x: size.width / 2, y: size.height * 0.55)
         etiquette(sousTitre, 18, .medium)
-        sousTitre.position = CGPoint(x: size.width / 2, y: size.height * 0.52 - 42)
-        etiquette(aide, 14, .semibold)
-        aide.position = CGPoint(x: size.width / 2, y: sol + 70)
-        aide.text = "← →  bouger     espace  tirer     échap  quitter"
-        etiquette(pauseLabel, 15, .semibold)
-        pauseLabel.position = CGPoint(x: size.width / 2, y: size.height * 0.4)
-        pauseLabel.text = "Pause · reviens sur GULP pour reprendre"
-        pauseLabel.isHidden = true
+        sousTitre.position = CGPoint(x: size.width / 2, y: size.height * 0.55 - 40)
+        etiquette(aide, 20, .bold)
+        aide.position = CGPoint(x: size.width / 2, y: size.height * 0.5)
+        // sur une pastille sombre : lisible par-dessus n'importe quelle fenêtre
+        let pastille = SKShapeNode(rect: CGRect(x: -330, y: -22, width: 660, height: 44), cornerRadius: 22)
+        pastille.fillColor = NSColor.black.withAlphaComponent(0.62)
+        pastille.strokeColor = .clear
+        pastille.zPosition = -2
+        aide.addChild(pastille)
+        aide.text = "Déplace tes fenêtres : bâtis-lui un chemin jusqu’à l’encoche"
         etiquette(annonce, 16, .bold)
-        annonce.isHidden = true
-        for l in [infos, scoreLabel, titre, sousTitre, aide, pauseLabel, annonce] { addChild(l) }
+        for l in [titre, sousTitre, aide, annonce] { addChild(l) }
         titre.isHidden = true
         sousTitre.isHidden = true
-        ecrireTout()
+        annonce.isHidden = true
     }
 
     private func etiquette(_ l: SKLabelNode, _ taille: CGFloat, _ graisse: NSFont.Weight) {
@@ -186,7 +146,7 @@ final class SceneJeu: SKScene {
         let ombre = SKLabelNode()
         ombre.fontName = l.fontName
         ombre.fontSize = taille
-        ombre.fontColor = NSColor.black.withAlphaComponent(0.55)
+        ombre.fontColor = NSColor.black.withAlphaComponent(0.6)
         ombre.verticalAlignmentMode = .center
         ombre.position = CGPoint(x: 0, y: -1.5)
         ombre.zPosition = -1
@@ -197,10 +157,27 @@ final class SceneJeu: SKScene {
     private func ecrire(_ l: SKLabelNode, _ texte: String) {
         guard l.text != texte else { return }
         l.text = texte
-        if let o = l.childNode(withName: "ombre") as? SKLabelNode {
-            o.text = texte
-            o.horizontalAlignmentMode = l.horizontalAlignmentMode
-        }
+        (l.childNode(withName: "ombre") as? SKLabelNode)?.text = texte
+    }
+
+    private func annoncer(_ t: String, pendant d: Double = 2.4) {
+        ecrire(annonce, t)
+        annonce.isHidden = false
+        annonceJusqua = temps + d
+    }
+
+    /// Il part du Dock, d'un bord puis de l'autre à chaque manche.
+    private func placerAuDepart() {
+        depart += 1
+        let gauche = depart % 2 == 1
+        p = CGPoint(x: gauche ? 60 * ks : size.width - 60 * ks, y: plancher)
+        sens = gauche ? 1 : -1
+        v = .zero
+        auSol = true
+        support = SceneJeu.sol
+        etourdi = 0
+        perso.isHidden = false
+        perso.alpha = 1
     }
 
     // MARK: La boucle
@@ -218,170 +195,247 @@ final class SceneJeu: SKScene {
 
     func avancer(_ dt: Double) {
         temps += dt
-        intouchable = max(0, intouchable - dt)
-        secousse = max(0, secousse - dt)
-        differes = differes.compactMap { (t, f) in
-            let t2 = t - dt
-            if t2 <= 0 { f(); return nil }
-            return (t2, f)
-        }
+        lireTerrain(dt)
         switch phase {
         case .arrivee:
-            // l'encoche fabriquée se dessine ; la vraie est déjà là
             apparition = min(1, apparition + CGFloat(dt / 0.7))
-            if apparition >= 1, temps > 1 { phase = .jeu }
-        case .jeu:
-            vagues(dt)
-            bailler(dt)
+            if apparition >= 1 { phase = .route }
+        case .route:
+            deplacer(dt)
+            fuir(dt)
+            if papier.reste < 0.5 { perdre() }
+        case .bouche:
+            bouchee -= dt
+            if bouchee <= 0 { deboucher() }
         case .perdu:
-            finDepuis += dt
             aspirer(dt)
         }
-        if temps >= ouverteJusqua { ouverture += (0 - ouverture) * CGFloat(min(1, dt * 5)) }
-        else { ouverture += (1 - ouverture) * CGFloat(min(1, dt * 9)) }
-        piloter(dt)
-        tirs(dt)
-        projectilesTombent(dt)
+        gouttesTombent(dt)
         eclats = eclats.compactMap { (n, t) in
             let t2 = t + dt
-            n.setScale(1 + CGFloat(t2) * 6)
-            n.alpha = CGFloat(max(0, 1 - t2 / 0.25))
-            if t2 > 0.25 { n.removeFromParent(); return nil }
+            n.setScale(1 + CGFloat(t2) * 5)
+            n.alpha = CGFloat(max(0, 1 - t2 / 0.3))
+            if t2 > 0.3 { n.removeFromParent(); return nil }
             return (n, t2)
         }
-        dessinerEncoche()
-        ecrireTout()
-        if nettoyer {
-            nettoyer = false
-            for p in projectiles { p.noeud.removeFromParent() }
-            projectiles = []
-        }
+        dessiner()
+        if temps > annonceJusqua { annonce.isHidden = true }
+        surInfos?("Bouchons \(bouchons) · record \(max(record, bouchons)) · bureau \(Int((papier.reste * 100).rounded())) %")
     }
 
-    private func differer(_ t: Double, _ f: @escaping () -> Void) { differes.append((t, f)) }
+    // MARK: Le terrain : tes fenêtres
 
-    // MARK: Les vagues
-
-    private func vagues(_ dt: Double) {
-        guard let f = formation else {
-            avantVague -= dt
-            // elle s'ouvre un peu avant : on la voit venir
-            if avantVague < 0.6 { ouvrir(pendant: 1.4) }
-            if avantVague <= 0 { lancerVague() }
-            return
-        }
-        if f.avancer(dt, vitesse: 30 * k * (1 + 0.15 * CGFloat(vague)), largeur: size.width, sol: sol + 34) {
-            // ils ont atteint ton Dock : une vie de moins, et la vague repart dans l'encoche
-            for m in f.membres where m.vivant { eclat(m.noeud.position, rouge) }
-            f.vider()
-            formation = nil
-            vies -= 1
-            pertesDock += 1
-            intouchable = 1.6
-            secousse = 0.4
-            if vies <= 0 { perdre(); return }
-            annoncer("Ils ont atteint ton Dock : une vie de moins")
-            avantVague = 2.4
-            return
-        }
-        avantBombe -= dt
-        if avantBombe <= 0, let m = f.tireur() {
-            avantBombe = max(0.3, 1.15 - 0.08 * Double(vague)) * Double.random(in: 0.6...1.4)
-            bombe(depuis: CGPoint(x: m.noeud.position.x, y: m.noeud.position.y - f.taille.height / 2),
-                  vitesse: (215 + 16 * CGFloat(vague)) * sqrt(min(1.3, k)))
-        }
-        if f.enPlace, f.vivants == 0 {
-            f.vider()
-            formation = nil
-            score += 100 * vague
-            if vague % 3 == 0, vies < 3 {
-                // toutes les trois vagues, une vie offerte
-                vies += 1
-                annoncer("Vague \(vague) nettoyée · +\(100 * vague) · une vie de plus")
+    private func lireTerrain(_ dt: Double) {
+        avantLecture -= dt
+        guard avantLecture <= 0 else { return }
+        let ecart = max(dt, 1 / 30 - avantLecture)
+        avantLecture = 1 / 30
+        let nouvelles = fenetresFictives ?? Fenetres.lire(bureau.ecran)
+        // debout sur une fenêtre qu'on déplace : il est emporté (trop vite, il perd l'équilibre)
+        if auSol, let s = support, s != SceneJeu.sol {
+            if let avant = fenetres.first(where: { $0.id == s }), let apres = nouvelles.first(where: { $0.id == s }) {
+                let d = CGVector(dx: apres.cadre.minX - avant.cadre.minX, dy: apres.cadre.maxY - avant.cadre.maxY)
+                if d.dx != 0 || d.dy != 0 {
+                    let vitesseFenetre = hypot(d.dx, d.dy) / CGFloat(ecart)
+                    if vitesseFenetre > 1700 * ks {
+                        auSol = false
+                        support = nil
+                        v = CGVector(dx: d.dx / CGFloat(ecart) * 0.35, dy: max(0, d.dy / CGFloat(ecart) * 0.35))
+                        annoncer("Trop vite ! Il a perdu l’équilibre")
+                    } else {
+                        p.x += d.dx
+                        p.y += d.dy
+                    }
+                }
             } else {
-                annoncer("Vague \(vague) nettoyée · +\(100 * vague)")
+                // sa fenêtre a disparu (fermée, réduite) : il tombe
+                auSol = false
+                support = nil
             }
-            avantVague = 2.4
+        }
+        fenetres = nouvelles
+    }
+
+    /// Le haut d'une fenêtre se voit-il en ce point (pas caché par une fenêtre devant) ?
+    private func visible(_ x: CGFloat, _ y: CGFloat, indice: Int) -> Bool {
+        for j in 0..<indice where fenetres[j].cadre.insetBy(dx: -1, dy: -1).contains(CGPoint(x: x, y: y + 2)) { return false }
+        return true
+    }
+
+    /// La surface la plus haute sous ce point, à au plus `tolerance` au-dessus des pieds : (hauteur, support).
+    private func surface(sous x: CGFloat, _ y: CGFloat, tolerance: CGFloat) -> (CGFloat, Int)? {
+        var meilleure: (CGFloat, Int)?
+        if plancher <= y + tolerance { meilleure = (plancher, SceneJeu.sol) }
+        for (i, f) in fenetres.enumerated() {
+            let haut = f.cadre.maxY
+            guard x >= f.cadre.minX, x <= f.cadre.maxX, haut <= y + tolerance, visible(x, haut, indice: i) else { continue }
+            if meilleure == nil || haut > meilleure!.0 { meilleure = (haut, f.id) }
+        }
+        return meilleure
+    }
+
+    /// Une fenêtre pleine devant lui, à hauteur de corps : (son haut, son identifiant).
+    private func obstacle(_ x: CGFloat, _ y: CGFloat) -> (CGFloat, Int)? {
+        let corps = CGRect(x: x - 1, y: y + 3, width: 2, height: taillePerso.height - 6)
+        var res: (CGFloat, Int)?
+        for f in fenetres where f.cadre.intersects(corps) {
+            if res == nil || f.cadre.maxY > res!.0 { res = (f.cadre.maxY, f.id) }
+        }
+        return res
+    }
+
+    // MARK: Bouchon marche
+
+    private func deplacer(_ dt: Double) {
+        etourdi = max(0, etourdi - dt)
+        let demi = taillePerso.width / 2
+        // il arrive dans l'encoche (en marchant ou d'un saut) : bouché !
+        let e0 = bureau.encoche
+        if p.y + taillePerso.height * 0.6 >= e0.minY, abs(p.x - e0.midX) < e0.width / 2 {
+            boucher()
+            return
+        }
+        if auSol {
+            guard etourdi <= 0 else { return }
+            let devant = p.x + sens * (demi + 2)
+            // sous l'encoche et assez près : il saute dedans
+            let e = bureau.encoche
+            if abs(p.x - e.midX) < e.width / 2 - demi, e.minY - p.y < hauteurSaut, e.minY - p.y > taillePerso.height * 0.5 {
+                sauterVers(hauteur: e.minY - p.y + 10, vx: 0)
+                return
+            }
+            if let (haut, id) = obstacle(devant, p.y) {
+                let h = haut - p.y
+                if h <= marcheMax {
+                    p.y = haut
+                    support = id
+                } else if h <= hauteurSaut, obstacle(devant, haut) == nil {
+                    sauterVers(hauteur: h + 28 * ks, vx: sens * vitesse * 1.3)
+                    return
+                } else {
+                    sens = -sens
+                    return
+                }
+            } else if surface(sous: devant, p.y, tolerance: 2) == nil || (surface(sous: devant, p.y, tolerance: 2)!.0 < p.y - 2) {
+                // un bord : un saut vers une autre fenêtre ? sinon, il descend si ce n'est pas trop haut
+                if let (cx, cy) = cibleDeSaut() {
+                    let h = cy - p.y
+                    let haut = max(h, 0) + 26 * ks
+                    let vy = sqrt(2 * g * haut)
+                    let t = (vy + sqrt(max(0, vy * vy - 2 * g * h))) / g
+                    sauterVers(hauteur: haut, vx: (cx - p.x) / max(0.2, t))
+                    return
+                }
+                let dessous = surface(sous: devant + sens * 4, p.y - 1, tolerance: 0)
+                if dessous == nil || p.y - dessous!.0 > 300 * ks { sens = -sens; return }
+            }
+            p.x += sens * vitesse * CGFloat(dt)
+            if p.x < demi + 4 || p.x > size.width - demi - 4 { sens = -sens; p.x = max(demi + 4, min(size.width - demi - 4, p.x)) }
+            if let (haut, id) = surface(sous: p.x, p.y, tolerance: 3), abs(haut - p.y) <= 3 {
+                p.y = haut
+                support = id
+            } else {
+                auSol = false
+                support = nil
+                v = CGVector(dx: sens * vitesse, dy: 0)
+            }
+            marche += dt
+        } else {
+            let avant = p.y
+            v.dy -= g * CGFloat(dt)
+            p.x += v.dx * CGFloat(dt)
+            p.y += v.dy * CGFloat(dt)
+            p.x = max(demi + 4, min(size.width - demi - 4, p.x))
+            // il se pose : sur le haut d'une fenêtre franchi en descendant
+            if v.dy <= 0, let (haut, id) = surface(sous: p.x, avant, tolerance: 1), haut <= avant + 1, haut >= p.y {
+                p.y = haut
+                support = id
+                auSol = true
+                v = .zero
+                return
+            }
+            // contre une fenêtre par le côté : il glisse le long, sans perdre son élan (passé au-dessus, il repart)
+            if let (haut, _) = obstacle(p.x + (v.dx >= 0 ? demi : -demi), p.y), haut > p.y + 2 {
+                p.x -= v.dx * CGFloat(dt)
+                // en redescendant contre la paroi, l'élan ne sert plus
+                if v.dy < 0, haut > p.y + marcheMax { v.dx = 0 }
+            }
+
         }
     }
 
-    private func lancerVague() {
-        vague += 1
-        let colonnes = min(11, 5 + vague), rangs = min(5, 1 + (vague + 1) / 2)
-        formation = Formation(dans: self, depuis: bouche, colonnes: colonnes, rangs: rangs,
-                              haut: bureau.encoche.minY - 70 * min(1.4, k), k: k)
-        avantBombe = 1.6
-        ouvrir(pendant: 1.2)
-    }
-
-    /// Entre deux vagues aussi, elle bâille : elle s'ouvre et crache une rafale de bombes sous elle. Ouverte, elle est
-    /// vulnérable : un tir dans le gouffre la fait rétrécir.
-    private func bailler(_ dt: Double) {
-        prochainBaillement -= dt
-        guard prochainBaillement <= 0 else { return }
-        prochainBaillement = Double.random(in: 5.5...8.5) * max(0.55, 1 - Double(vague) * 0.05)
-        ouvrir(pendant: 1.8)
-        for n in 0..<(2 + min(5, vague / 2)) {
-            differer(Double(n) * 0.22 + 0.4) { [weak self] in
-                guard let self, self.phase == .jeu, self.temps < self.ouverteJusqua else { return }
-                let p = CGPoint(x: self.bouche.x + CGFloat.random(in: -40...40) * self.k, y: self.bouche.y - 10)
-                self.bombe(depuis: p, vitesse: 250 * sqrt(min(1.3, self.k)), angle: -.pi / 2 + CGFloat.random(in: -0.2...0.2))
-            }
+    /// Une fenêtre à atteindre d'un saut, devant lui : (x, hauteur) du point où il se posera.
+    private func cibleDeSaut() -> (CGFloat, CGFloat)? {
+        var meilleure: (CGFloat, CGFloat, CGFloat)?
+        for (i, f) in fenetres.enumerated() {
+            let haut = f.cadre.maxY
+            guard haut - p.y <= hauteurSaut - 10 * ks, p.y - haut <= 300 * ks, f.id != support else { continue }
+            let bord = sens > 0 ? f.cadre.minX + 14 * ks : f.cadre.maxX - 14 * ks
+            let dx = (bord - p.x) * sens
+            guard dx > 0, dx < 280 * ks, visible(bord, haut, indice: i) else { continue }
+            // la plus haute d'abord : on grimpe
+            let note = haut - dx * 0.2
+            if meilleure == nil || note > meilleure!.2 { meilleure = (bord, haut, note) }
         }
+        return meilleure.map { ($0.0, $0.1) }
     }
 
-    private func ouvrir(pendant d: Double) { ouverteJusqua = max(ouverteJusqua, temps + d) }
-
-    private func annoncer(_ t: String) {
-        ecrire(annonce, t)
-        annonce.isHidden = false
-        differer(2.2) { [weak self] in self?.annonce.isHidden = true }
+    private func sauterVers(hauteur h: CGFloat, vx: CGFloat) {
+        auSol = false
+        support = nil
+        v = CGVector(dx: vx, dy: sqrt(2 * g * max(10, h)))
     }
 
-    // MARK: Les bombes
+    // MARK: La fuite
 
-    /// Une bombe : un éclat noir de l'encoche, cerné de blanc (lisible sur le fond comme sur le vide).
-    private func bombe(depuis p: CGPoint, vitesse v: CGFloat, angle a: CGFloat = -.pi / 2) {
-        guard phase == .jeu else { return }
-        let c = 9 * min(1.3, k)
-        let n = SKShapeNode(rect: CGRect(x: -c / 2, y: -c, width: c, height: c * 2), cornerRadius: 1.5)
+    private func fuir(_ dt: Double) {
+        avantGoutte -= dt
+        guard avantGoutte <= 0 else { return }
+        avantGoutte = max(0.16, 0.95 - 0.09 * Double(manche)) * Double.random(in: 0.5...1.5)
+        let e = bureau.encoche
+        let n = SKShapeNode(ellipseOf: CGSize(width: 9 * ks, height: 13 * ks))
         n.fillColor = .black
-        n.strokeColor = .white
-        n.lineWidth = 1.8
-        n.position = p
+        n.strokeColor = NSColor.white.withAlphaComponent(0.85)
+        n.lineWidth = 1.5
+        n.position = CGPoint(x: e.midX + CGFloat.random(in: -(e.width / 2 - 14)...(e.width / 2 - 14)), y: e.minY - 4)
         n.zPosition = 26
         addChild(n)
-        projectiles.append(Projectile(n, CGVector(dx: cos(a) * v, dy: sin(a) * v), rayon: c * 0.8))
+        gouttes.append(Goutte(n, -(120 + 18 * CGFloat(manche)) * ks))
     }
 
-    private func projectilesTombent(_ dt: Double) {
-        let ks = min(1.4, k)
-        // ton point faible : un petit rond au cœur du curseur (on frôle sans être touché)
-        let coeur = CGPoint(x: x + 7 * ks, y: sol - 15 * ks)
-        let rayonCoeur = 6 * ks
-        projectiles.removeAll { p in
-            p.t += dt
-            p.noeud.position.x += p.v.dx * CGFloat(dt)
-            p.noeud.position.y += p.v.dy * CGFloat(dt)
-            p.noeud.zRotation = atan2(p.v.dy, p.v.dx) + .pi / 2
-            let q = p.noeud.position
-            if phase == .jeu, intouchable <= 0, hypot(q.x - coeur.x, q.y - coeur.y) < p.rayon + rayonCoeur {
-                vies -= 1
-                pertesBombe += 1
-                if robot { print(String(format: "touché à %.1f s : x %.0f vx %.0f · bombe %.0f,%.0f v %.0f,%.0f · ouverture %.2f", temps, x, vx, q.x, q.y, p.v.dx, p.v.dy, ouverture)) }
-                intouchable = 2
-                eclat(coeur, rouge)
-                p.noeud.removeFromParent()
-                if vies <= 0 { perdre() }
+    private func gouttesTombent(_ dt: Double) {
+        let corps = CGRect(x: p.x - taillePerso.width / 2, y: p.y, width: taillePerso.width, height: taillePerso.height)
+        gouttes.removeAll { goutte in
+            let avant = goutte.noeud.position.y
+            goutte.vy -= 700 * ks * CGFloat(dt)
+            goutte.noeud.position.y += goutte.vy * CGFloat(dt)
+            let q = goutte.noeud.position
+            // sur Bouchon : il chute
+            if phase == .route, !perso.isHidden, corps.insetBy(dx: -3, dy: -3).contains(q) {
+                etourdi = 0.9
+                auSol = false
+                support = nil
+                v = CGVector(dx: (q.x < p.x ? 1 : -1) * 180 * ks, dy: 220 * ks)
+                eclat(q, rouge)
+                annoncer("Une goutte l’a fait tomber")
+                goutte.noeud.removeFromParent()
                 return true
             }
-            if q.y < sol - 30 {
-                // ratée : elle brûle le fond d'écran là où elle tombe
-                bruler(q)
-                p.noeud.removeFromParent()
+            // sur une fenêtre : elle s'écrase (tes fenêtres sont des parapluies)
+            for (i, f) in fenetres.enumerated() {
+                let haut = f.cadre.maxY
+                if q.x >= f.cadre.minX, q.x <= f.cadre.maxX, avant >= haut, q.y < haut, visible(q.x, haut, indice: i) {
+                    eclat(CGPoint(x: q.x, y: haut), NSColor.white)
+                    goutte.noeud.removeFromParent()
+                    return true
+                }
+            }
+            // sur le bureau nu : elle brûle le fond d'écran
+            if q.y < plancher + 4 {
+                bruler(CGPoint(x: q.x, y: max(q.y, plancher + 2)))
+                goutte.noeud.removeFromParent()
                 return true
             }
-            if q.x < -50 || q.x > size.width + 50 { p.noeud.removeFromParent(); return true }
             return false
         }
     }
@@ -389,112 +443,14 @@ final class SceneJeu: SKScene {
     private func bruler(_ p: CGPoint) {
         guard let i = papier.indiceSous(p) else { return }
         let (c, r) = papier.colonneRangee(i)
-        for (dc, dr) in [(0, 0), (1, 0), (-1, 0), (0, 1)] where Bool.random() || (dc == 0 && dr == 0) {
+        for (dc, dr) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] where Bool.random() || (dc == 0 && dr == 0) {
             if let j = papier.indice(c + dc, r + dr) { papier.manger(j) }
         }
         eclat(p, NSColor(srgbRed: 1, green: 0.6, blue: 0.2, alpha: 1))
     }
 
-    // MARK: Toi : bouger, tirer
-
-    private func piloter(_ dt: Double) {
-        var voulu: CGFloat = 0
-        var tire = touches.contains(49)
-        if robot {
-            // la démo : il vise l'envahisseur le plus proche (ou le gouffre ouvert), et esquive ce qui tombe sur lui
-            var cible = bureau.encoche.midX
-            // une position est dangereuse si une bombe y arrive dans la seconde
-            let dangereux = { (xc: CGFloat) -> Bool in
-                self.projectiles.contains { p in
-                    guard p.v.dy < 0 else { return false }
-                    let t = (p.noeud.position.y - self.sol) / -p.v.dy
-                    return t > 0 && t < 1.3 && abs(p.noeud.position.x + p.v.dx * t - xc) < 55
-                }
-            }
-            if let f = formation, ouverture < 0.5 {
-                // en avance : là où il sera quand le tir arrivera ; le plus proche dont la colonne est libre
-                let visees = f.membres.filter(\.vivant).map { m -> CGFloat in
-                    m.noeud.position.x + f.vitesseX * (m.noeud.position.y - sol) / 2200
-                }.sorted { abs($0 - x) < abs($1 - x) }
-                cible = visees.first(where: { !dangereux($0) }) ?? visees.first ?? cible
-            }
-            // là où chaque bombe arrivera à sa hauteur, et quand : il fuit celles qui tombent sur lui bientôt
-            var fuite: CGFloat = 0
-            for p in projectiles where p.v.dy < 0 {
-                let t = (p.noeud.position.y - sol) / -p.v.dy
-                guard t > 0, t < 1.1 else { continue }
-                let arrivee = p.noeud.position.x + p.v.dx * t
-                let dx = x - arrivee
-                if abs(dx) < 60 { fuite += (dx >= 0 ? 1 : -1) * (60 - abs(dx)) / 60 }
-            }
-            voulu = max(-1, min(1, fuite != 0 ? fuite * 3 : (cible - x) / 50))
-            // il freine devant une bombe qui tombe sur son chemin
-            let devant = projectiles.contains { p in
-                guard p.v.dy < 0 else { return false }
-                let t = (p.noeud.position.y - self.sol) / -p.v.dy
-                let ou = p.noeud.position.x + p.v.dx * t
-                let d = (ou - self.x) * (voulu >= 0 ? 1 : -1)
-                return t > 0 && t < 0.6 && d > -20 && d < 30 + abs(self.vx) * CGFloat(t)
-            }
-            if devant, fuite == 0 { voulu = 0 }
-            tire = phase == .jeu && !robotSansTir && abs(cible - x) < 30
-        } else {
-            if touches.contains(123) { voulu -= 1 }
-            if touches.contains(124) { voulu += 1 }
-        }
-        vx += (voulu * 1150 - vx) * CGFloat(min(1, dt * 14))
-        x = max(20, min(size.width - 30, x + vx * CGFloat(dt)))
-        vaisseau.position = CGPoint(x: x, y: sol)
-        vaisseau.zRotation = -vx / 1150 * 0.22
-        vaisseau.alpha = intouchable > 0 ? (Int(temps * 16) % 2 == 0 ? 0.25 : 1) : 1
-        vaisseau.isHidden = phase == .perdu && aspiration > 0.85
-        rechargement -= dt
-        // deux tirs à l'écran au plus, comme dans Space Invaders : un tir raté se paie
-        if tire, rechargement <= 0, phase == .jeu, lasers.count < 2 {
-            rechargement = 0.12
-            let l = SKShapeNode(rect: CGRect(x: -1.5, y: 0, width: 3, height: 22), cornerRadius: 1.5)
-            l.fillColor = cyan
-            l.strokeColor = cyan.withAlphaComponent(0.4)
-            l.glowWidth = 3
-            l.position = CGPoint(x: x, y: sol + 2)
-            l.setScale(min(1.4, k))
-            l.zPosition = 28
-            addChild(l)
-            lasers.append(l)
-        }
-    }
-
-    private func tirs(_ dt: Double) {
-        let g = gouffreRect()
-        lasers.removeAll { l in
-            l.position.y += CGFloat(dt) * 2200
-            let pointe = CGPoint(x: l.position.x, y: l.position.y + 22 * min(1.4, k))
-            if let f = formation, let m = f.touche(pointe) {
-                eclat(m.noeud.position, .white)
-                f.tuer(m)
-                score += 10 + 2 * vague
-                l.removeFromParent(); return true
-            }
-            // dans le gouffre ouvert : elle se referme net, sa rafale s'arrête
-            if phase == .jeu, ouverture > 0.35, g.contains(pointe) {
-                score += 50
-                eclat(pointe, rouge)
-                secousse = 0.25
-                if temps < ouverteJusqua { annoncer("Dans le mille · +50") }
-                ouverteJusqua = temps
-                l.removeFromParent(); return true
-            }
-            // sur l'encoche fermée (ou dans la barre des menus) : le tir s'y perd
-            if pointe.y > bureau.encoche.minY {
-                if abs(pointe.x - bureau.encoche.midX) < largeur / 2 { eclat(CGPoint(x: pointe.x, y: bureau.encoche.minY), .white) }
-                l.removeFromParent(); return true
-            }
-            return false
-        }
-    }
-
     private func eclat(_ p: CGPoint, _ couleur: NSColor) {
-        let n = SKShapeNode(circleOfRadius: 5)
+        let n = SKShapeNode(circleOfRadius: 4)
         n.strokeColor = couleur
         n.lineWidth = 2
         n.fillColor = .clear
@@ -504,10 +460,40 @@ final class SceneJeu: SKScene {
         eclats.append((n, 0))
     }
 
-    // MARK: Fin et reprise
+    // MARK: Bouché, débouché
 
-    /// Perdu : elle aspire ton fond d'écran, rangée après rangée, du haut vers le bas ; les pixels filent dans l'encoche
-    /// (elle, elle ne change pas de taille).
+    private func boucher() {
+        phase = .bouche
+        bouchee = 3.2
+        bouchons += 1
+        if bouchons > record { record = bouchons; UserDefaults.standard.set(record, forKey: "record-bouchons") }
+        perso.isHidden = true
+        liege.isHidden = false
+        annoncer(bouchons == 1 ? "Bouché ! La fuite s’arrête" : "Bouché ! \(bouchons) bouchons")
+    }
+
+    private func deboucher() {
+        // pop : le bouchon saute, la fuite reprend, plus fort
+        liege.isHidden = true
+        eclat(CGPoint(x: bureau.encoche.midX, y: bureau.encoche.minY), .white)
+        manche += 1
+        annoncer("Pop ! Elle fuit de nouveau, plus fort")
+        placerAuDepart()
+        phase = .route
+    }
+
+    private func perdre() {
+        phase = .perdu
+        perso.isHidden = true
+        for gt in gouttes { gt.noeud.removeFromParent() }
+        gouttes = []
+        ecrire(titre, "Aspiré")
+        ecrire(sousTitre, "\(bouchons) bouchon\(bouchons > 1 ? "s" : "") · espace ou « Recommencer » pour rejouer")
+        titre.isHidden = false
+        sousTitre.isHidden = false
+    }
+
+    /// Perdu : elle aspire ton fond d'écran, rangée après rangée, du haut vers le bas (elle ne change pas de taille).
     private func aspirer(_ dt: Double) {
         aspiration = min(1, aspiration + CGFloat(dt / 2.4))
         let jusqua = Int(CGFloat(papier.rangees) * (1 - aspiration))
@@ -516,7 +502,6 @@ final class SceneJeu: SKScene {
             for c in 0..<papier.colonnes {
                 guard let i = papier.indice(c, r), papier.present[i] else { continue }
                 papier.manger(i)
-                // un pixel sur quatre part en vol, les autres s'éteignent
                 guard (c + r) % 4 == 0 else { continue }
                 let t = papier.tuiles[i]
                 let n = SKSpriteNode(texture: t.texture, size: t.size)
@@ -538,104 +523,123 @@ final class SceneJeu: SKScene {
         }
     }
 
-    private func perdre() {
-        guard phase == .jeu else { return }
-        phase = .perdu
-        finDepuis = 0
-        formation?.vider()
-        formation = nil
-        nettoyer = true
-        annonce.isHidden = true
-        let nouveau = score > record
-        if nouveau { record = score; UserDefaults.standard.set(score, forKey: "record") }
-        ecrire(titre, "Avalé")
-        ecrire(sousTitre, (nouveau ? "Nouveau record · " : "") + "\(score) points · vague \(vague) · espace pour rejouer · échap pour quitter")
-        titre.isHidden = false
-        sousTitre.isHidden = false
-    }
-
     func recommencer() {
-        guard phase == .perdu, finDepuis > 1 else { return }
+        guard phase == .perdu || phase == .route else { return }
         for i in 0..<papier.total { papier.rendre(i) }
-        for l in lasers { l.removeFromParent() }
-        lasers = []
-        differes = []
-        phase = .arrivee
-        temps = 0
-        aspiration = 0
+        for gt in gouttes { gt.noeud.removeFromParent() }
         for (n, _, _) in aspires { n.removeFromParent() }
+        gouttes = []
         aspires = []
-        ouverture = 0
-        ouverteJusqua = 0
-        vague = 0
-        avantVague = 1.6
-        prochainBaillement = 7
-        vies = 3
-        score = 0
+        aspiration = 0
+        manche = 1
+        bouchons = 0
+        avantGoutte = 2
         titre.isHidden = true
         sousTitre.isHidden = true
+        liege.isHidden = true
+        depart = 0
+        placerAuDepart()
+        phase = .route
     }
 
     /// Pour la capture : où en est la partie.
     var resume: String {
-        "phase \(phase) · \(Int(temps)) s · vague \(vague) · rejetons \(formation?.vivants ?? 0)/\(formation?.total ?? 0) · vies \(vies) (bombes \(pertesBombe), Dock \(pertesDock)) · score \(score) · fond \(Int(papier.reste * 100)) %"
+        "phase \(phase) · \(Int(temps)) s · manche \(manche) · bouchons \(bouchons) · Bouchon \(Int(p.x)),\(Int(p.y)) \(auSol ? "au sol" : "en l’air") · fond \(Int(papier.reste * 100)) %"
     }
 
     // MARK: Dessin
 
-    /// Le gouffre ouvert, sous la barre des menus (là où il faut tirer).
-    private func gouffreRect() -> CGRect {
-        let w = min(largeur * 0.9, 240 * k) * ouverture
-        let h = 64 * k * ouverture
-        return CGRect(x: bouche.x - w / 2, y: bureau.encoche.minY - h, width: w, height: h + 2)
-    }
-
-    private func dessinerEncoche() {
-        let n = bureau.encoche
-        let tremble = secousse > 0 ? CGFloat.random(in: -3...3) : 0
-        let w = largeur * apparition
-        let r = min(10, n.height * 0.35)
+    private func dessiner() {
+        let e = bureau.encoche
+        let w = e.width * apparition
+        let r = min(10, e.height * 0.35)
         let haut = size.height + 3
-        // l'encoche : un rectangle noir aux coins bas arrondis, accroché en haut, qui s'élargit
-        let p = CGMutablePath()
-        let x0 = n.midX - w / 2 + tremble, x1 = n.midX + w / 2 + tremble
-        p.move(to: CGPoint(x: x0, y: haut))
-        p.addLine(to: CGPoint(x: x0, y: n.minY + r))
-        p.addQuadCurve(to: CGPoint(x: x0 + r, y: n.minY), control: CGPoint(x: x0, y: n.minY))
-        p.addLine(to: CGPoint(x: x1 - r, y: n.minY))
-        p.addQuadCurve(to: CGPoint(x: x1, y: n.minY + r), control: CGPoint(x: x1, y: n.minY))
-        p.addLine(to: CGPoint(x: x1, y: haut))
-        p.closeSubpath()
-        encoche.path = w > 1 ? p : nil
-        // ouverte : un gouffre qui pend sous elle, au fond rougeoyant
-        let g = gouffreRect()
-        if g.width > 2, g.height > 2 {
-            let gp = CGMutablePath()
-            gp.move(to: CGPoint(x: g.minX - 10, y: n.minY + 2))
-            gp.addCurve(to: CGPoint(x: g.midX, y: g.minY), control1: CGPoint(x: g.minX, y: g.minY + g.height * 0.3),
-                        control2: CGPoint(x: g.minX + g.width * 0.2, y: g.minY))
-            gp.addCurve(to: CGPoint(x: g.maxX + 10, y: n.minY + 2), control1: CGPoint(x: g.maxX - g.width * 0.2, y: g.minY),
-                        control2: CGPoint(x: g.maxX, y: g.minY + g.height * 0.3))
-            gp.closeSubpath()
-            gouffre.path = gp
-            lueur.path = CGPath(ellipseIn: g.insetBy(dx: g.width * 0.18, dy: g.height * 0.12).offsetBy(dx: 0, dy: g.height * 0.08),
-                                transform: nil)
-            lueur.alpha = ouverture * CGFloat(0.75 + 0.25 * sin(temps * 9))
-        } else {
-            gouffre.path = nil
-            lueur.alpha = 0
-        }
+        let chemin = CGMutablePath()
+        chemin.move(to: CGPoint(x: e.midX - w / 2, y: haut))
+        chemin.addLine(to: CGPoint(x: e.midX - w / 2, y: e.minY + r))
+        chemin.addQuadCurve(to: CGPoint(x: e.midX - w / 2 + r, y: e.minY), control: CGPoint(x: e.midX - w / 2, y: e.minY))
+        chemin.addLine(to: CGPoint(x: e.midX + w / 2 - r, y: e.minY))
+        chemin.addQuadCurve(to: CGPoint(x: e.midX + w / 2, y: e.minY + r), control: CGPoint(x: e.midX + w / 2, y: e.minY))
+        chemin.addLine(to: CGPoint(x: e.midX + w / 2, y: haut))
+        chemin.closeSubpath()
+        encoche.path = w > 1 ? chemin : nil
+        let lw = 26 * ks, lh = 12 * ks
+        liege.path = CGPath(roundedRect: CGRect(x: e.midX - lw / 2, y: e.minY - lh + 3, width: lw, height: lh),
+                            cornerWidth: 4, cornerHeight: 4, transform: nil)
+        // Bouchon : il marche (deux images), saute, titube quand une goutte l'a eu
+        perso.position = p
+        perso.xScale = sens >= 0 ? 1 : -1
+        if !auSol { perso.texture = textures[2] }
+        else if etourdi > 0 { perso.texture = textures[2]; perso.zRotation = CGFloat(sin(temps * 30)) * 0.15 }
+        else { perso.texture = textures[Int(marche * 8) % 2]; perso.zRotation = 0 }
+        if auSol, etourdi <= 0 { perso.zRotation = 0 }
+        aide.alpha = CGFloat(max(0, min(1, (10 - temps) / 1.5)))
+        aide.isHidden = phase != .route && phase != .arrivee
+        annonce.position = CGPoint(x: size.width / 2, y: size.height * 0.62)
     }
 
-    private func ecrireTout() {
-        let enJeu = phase != .perdu
-        for (n, v) in vieNoeuds.enumerated() { v.isHidden = n >= vies || !enJeu }
-        ecrire(infos, vague > 0 ? "Vague \(vague)" : "")
-        infos.isHidden = !enJeu
-        ecrire(scoreLabel, "\(score) · record \(max(record, score))")
-        scoreLabel.isHidden = !enJeu
-        annonce.position = CGPoint(x: bureau.encoche.midX, y: bureau.encoche.minY - 110 * min(1.4, k))
-        aide.alpha = CGFloat(max(0, min(1, (9 - temps) / 1.5)))
-        aide.isHidden = robot || !enJeu
+    // MARK: Le dessin de Bouchon
+
+    /// c liège, d liège foncé, k noir, w blanc ; trois images : deux pas, un saut.
+    private static let motifs: [[String]] = [
+        ["..kkkkkk..",
+         ".kccdccck.",
+         "kccccccdck",
+         "kcwkccwkck",
+         "kcccccccck",
+         "kcdcccccck",
+         "kccccdccck",
+         ".kccccccck",
+         "..kkkkkkk.",
+         "..k....k..",
+         ".kk....kk."],
+        ["..kkkkkk..",
+         ".kccdccck.",
+         "kccccccdck",
+         "kcwkccwkck",
+         "kcccccccck",
+         "kcdcccccck",
+         "kccccdccck",
+         ".kccccccck",
+         "..kkkkkkk.",
+         "...k..k...",
+         "...kk.kk.."],
+        ["..kkkkkk..",
+         ".kccdccck.",
+         "kccccccdck",
+         "kcwkccwkck",
+         "kcccccccck",
+         "kcdcccccck",
+         "kccccdccck",
+         ".kccccccck",
+         "..kkkkkkk.",
+         ".k......k.",
+         "k........k"],
+    ]
+
+    private static func texture(_ motif: [String], pixel: CGFloat) -> SKTexture {
+        let echelle: CGFloat = 2
+        let c = pixel * echelle
+        let lignes = motif.count, cols = motif[0].count
+        let w = Int(CGFloat(cols) * c), h = Int(CGFloat(lignes) * c)
+        let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let couleurs: [Character: CGColor] = [
+            "c": CGColor(srgbRed: 0.79, green: 0.57, blue: 0.37, alpha: 1),
+            "d": CGColor(srgbRed: 0.61, green: 0.42, blue: 0.24, alpha: 1),
+            "k": CGColor(gray: 0, alpha: 1),
+            "w": CGColor(gray: 1, alpha: 1),
+        ]
+        for (r, l) in motif.enumerated() {
+            for (col, ch) in l.enumerated() {
+                guard let couleur = couleurs[ch] else { continue }
+                ctx.setFillColor(couleur)
+                ctx.fill(CGRect(x: CGFloat(col) * c, y: CGFloat(h) - CGFloat(r + 1) * c, width: c, height: c))
+            }
+        }
+        let t = SKTexture(cgImage: ctx.makeImage()!)
+        t.filteringMode = .nearest
+        return t
     }
 }

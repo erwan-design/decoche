@@ -7,29 +7,26 @@ le concept tient sur tous les Mac.
 
 ## Jouer
 
-Double-cliquer `build/GULP Bureau.app` (la refaire : `outils/app.sh`). Tes apps sont masquées au lancement (le bureau
-est dégagé) et reviennent quand tu quittes (**échap** ou ⌘Q). Si tu cliques ailleurs, le jeu se met en pause.
+Double-cliquer `build/GULP Bureau.app` (la refaire : `outils/app.sh`). Tes apps restent là : ce sont elles, le
+terrain. Le panneau en haut à gauche donne le score, « Recommencer », « Quitter » (ou **échap** quand le jeu est au
+premier plan).
 
-- **← →** : bouger ton curseur (le pointeur de la souris, devenu vaisseau, au-dessus du Dock)
-- **espace** : tirer (deux tirs à l'écran au plus)
+## « Grimpe à l'encoche » (choix d'Erwan, 23/10)
 
-## Game design (après les retours d'Erwan du 23/10)
+Après trois essais refusés (monstre à langue : « copié-collé du mobile » ; Space Invaders : « trop copié ») et ses
+consignes (« se servir de l'encoche », « ne pas faire grossir le monstre »), le jeu tient sur ce que seul un Mac a :
+l'encoche, le Dock, et TES fenêtres.
 
-Retours : « il faudrait que le monstre balance des trucs qu'on doit éviter », « à la Space Invaders », « pas un
-copié-collé de la version mobile : son propre gameplay ; l'idée de base, c'est se servir de l'encoche », « ne pas
-faire grossir le monstre ». Donc :
-
-- **L'encoche est l'adversaire** : pas de visage ni de langue (c'était GULP iPhone), un trou noir qui ne change
-  jamais de taille.
-- **Elle s'ouvre et relâche des vagues** d'envahisseurs en pixel art (`Formation.swift`) : ils se rangent, avancent de
-  gauche à droite, descendent d'un cran à chaque bord, accélèrent quand il en reste peu, et larguent des bombes
-  droit dessous (le plus bas de chaque colonne).
-- **Entre deux vagues, elle bâille** : elle s'ouvre (on la voit venir) et crache une petite rafale sous elle. Un tir
-  dans le gouffre ouvert la referme net et coupe la rafale (+50) : le risque payant, rester au centre.
-- **Vies** : une bombe reçue ou une vague qui atteint le Dock en coûte une ; une offerte toutes les trois vagues.
-  Plus de vies : elle **aspire ton fond d'écran**, rangée après rangée, dans l'encoche.
-- **Les bombes ratées brûlent le fond d'écran** : il garde les cicatrices de la bataille.
-- **Sans fin** : vagues de plus en plus larges et rapides, score, record (UserDefaults).
+- **L'encoche fuit** : elle laisse tomber des gouttes de noir. Sur le bureau nu, elles brûlent le fond d'écran ;
+  la moitié brûlée, elle aspire le reste (perdu). Elle ne grossit jamais.
+- **Bouchon**, un petit bouchon de liège à pattes, part du Dock pour aller la boucher. Il marche tout seul (façon
+  Lemmings) : il monte les petites marches, saute sur ce qu'il peut atteindre (le haut d'une fenêtre, jusqu'à ~150 pt
+  plus haut), fait demi-tour devant un mur ou un vide trop grand.
+- **Tes fenêtres sont le terrain** (`Fenetres.swift`, lu 30 fois par seconde, sans autorisation) : tu les déplaces
+  à la souris pour lui bâtir un chemin. Debout sur une fenêtre, il est **emporté** quand tu la déplaces (trop vite,
+  il perd l'équilibre). Elles sont aussi tes **parapluies** : une goutte sur Bouchon le fait chuter.
+- **Bouché** : la fuite s'arrête, puis le bouchon saute (« pop »), Bouchon repart du Dock (de l'autre côté), et la
+  manche suivante fuit plus fort. Score : les bouchons posés, et un record.
 
 ## Comment ça tient sur le vrai bureau
 
@@ -46,11 +43,8 @@ faire grossir le monstre ». Donc :
 
 ```
 swift build -c release
-.build/release/GulpBureau --capture image.png --secondes 30 [--sans-tir]
+.build/release/GulpBureau --capture image.png --secondes 20
 ```
-Le robot joue (il vise en avance la colonne libre la plus proche, freine devant les bombes) ; l'image montre le fond
-et le jeu, la barre des menus et le Dock en silhouettes ; la console donne l'état de la partie. Autres options : `--sans-cacher` (ne masque pas les apps), `--demo` (le
-robot joue en vrai).
-
-Mesures (robot, écran 3440 × 1440) : il nettoie la vague 1 en 10 s et tient jusqu'aux vagues 2 à 4 (1 à 2 min) ;
-il perd ses vies sur les bombes, jamais au Dock. Un joueur devrait aller plus loin : à régler en jouant.
+La capture remplace tes fenêtres par un escalier de fenêtres inventées jusqu'à l'encoche (dessinées en gris sur
+l'image) ; la console donne l'état. Mesure : Bouchon le gravit et bouche l'encoche en ~17 s ; à la manche 2, parti
+de l'autre bord, il ne trouve plus de chemin (c'est à toi de déplacer les fenêtres).
