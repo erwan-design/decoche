@@ -8,12 +8,13 @@ import SpriteKit
 /// dessous (un Aerial continue de bouger). Au lancement, les autres apps sont masquées ; elles reviennent en quittant.
 /// Un mini menu (Menu.swift) : au lancement (Jouer), à la fin d'une partie (Rejouer), sur échap (Reprendre).
 /// Ne jamais bloquer le Mac (Erwan s'est retrouvé coincé, 24/10) :
-/// - échap ouvre le menu (reprendre, recommencer, quitter) ; ⌘Q quitte ;
+/// - échap ouvre le menu (reprendre, recommencer, fermer) ; Fermer (⌘W) efface le jeu mais GULP reste dans le Dock
+///   (un clic sur son icône le rouvre, sur l'accueil) ; ⌘Q quitte vraiment ;
 /// - si tu cliques ailleurs, le jeu s'efface, se met en pause sur son menu et te rend tes apps ; un clic sur GULP dans
 ///   le Dock le ramène ;
 /// - en quittant, on n'attend pas la fin du fondu (en arrière-plan, elle n'arrive jamais) : un minuteur répond.
 ///
-///   GulpBureau                                    jouer (← → ↑, espace pour lancer un curseur ; échap : le menu)
+///   GulpBureau                                    jouer (← → ↑ ou Q D Z, espace pour lancer un curseur ; échap : le menu)
 ///   GulpBureau --capture f.png [--secondes 30]    une image de la partie jouée par le robot, sans rien afficher
 ///              [--menu]                           … avec le menu d'échap par-dessus
 final class FenetreBureau: NSWindow {
@@ -103,11 +104,15 @@ final class Appli: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
+        if e.type == .keyDown, e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "w" {
+            fermer()
+            return
+        }
         if menuOuvert {
             guard e.type == .keyDown else { return }
             switch e.keyCode {
-            case 126: menu.monter()
-            case 125: menu.descendre()
+            case _ where Clavier.haut.contains(e.keyCode): menu.monter()
+            case _ where Clavier.bas.contains(e.keyCode): menu.descendre()
             case 49, 36, 76: if !e.isARepeat { choix(menu.choisi) }
             case 53: if !e.isARepeat, moment == .pause { choix(.reprendre) }
             default: break
@@ -129,9 +134,9 @@ final class Appli: NSObject, NSApplicationDelegate {
         jeu.enPause = m == .pause
         let centre = NSPoint(x: fenetre.frame.width / 2, y: fenetre.frame.height / 2)
         switch m {
-        case .accueil: menu.montrer("Le monstre de l'encoche se défend.", [.jouer, .quitter], centre: centre)
-        case .pause: menu.montrer("Pause", [.reprendre, .recommencer, .quitter], centre: centre)
-        case .fin: menu.montrer(jeu.bilan, [.rejouer, .quitter], centre: centre)
+        case .accueil: menu.montrer("Le monstre de l'encoche se défend.", [.jouer, .fermer], centre: centre)
+        case .pause: menu.montrer("Pause", [.reprendre, .recommencer, .fermer], centre: centre)
+        case .fin: menu.montrer(jeu.bilan, [.rejouer, .fermer], centre: centre)
         }
         menu.alphaValue = 0
         menu.isHidden = false
@@ -159,9 +164,37 @@ final class Appli: NSObject, NSApplicationDelegate {
         case .rejouer, .recommencer:
             fermerMenu()
             nouvellePartie(accueil: false)
-        case .quitter:
-            NSApp.terminate(nil)
+        case .fermer:
+            fermer()
         }
+    }
+
+    // MARK: Fermer sans quitter
+
+    /// Vrai quand le jeu est fermé mais GULP toujours ouvert (dans le Dock).
+    private var ferme = false
+
+    /// Fermer : le jeu s'efface et tes apps reviennent ; GULP reste dans le Dock.
+    private func fermer() {
+        guard let fenetre else { return }
+        ferme = true
+        menu.isHidden = true
+        jeu?.touches = []
+        jeu?.enPause = true
+        fenetre.orderOut(nil)
+        NSApp.unhideAllApplications(nil)
+        NSApp.hide(nil)
+    }
+
+    /// Un clic sur son icône dans le Dock : le jeu revient, sur l'accueil.
+    private func rouvrir() {
+        guard ferme, let fenetre else { return }
+        ferme = false
+        nouvellePartie(accueil: true)
+        fenetre.alphaValue = 1
+        NSApp.hideOtherApplications(nil)
+        fenetre.makeKeyAndOrderFront(nil)
+        ouvrirMenu(.accueil)
     }
 
     private func installerMenu() {
@@ -196,7 +229,7 @@ final class Appli: NSObject, NSApplicationDelegate {
 
     /// Tu as cliqué ailleurs : le jeu s'efface, en pause sur son menu, et tes apps reviennent.
     func applicationDidResignActive(_ notification: Notification) {
-        guard jeu != nil else { return }
+        guard jeu != nil, !ferme else { return }
         ouvrirMenu(.pause)
         menu.alphaValue = 1
         fenetre?.alphaValue = 0
@@ -206,6 +239,7 @@ final class Appli: NSObject, NSApplicationDelegate {
 
     /// De retour sur GULP (son icône dans le Dock) : le jeu revient, sur son menu ; tes apps se masquent de nouveau.
     func applicationDidBecomeActive(_ notification: Notification) {
+        if ferme { rouvrir(); return }
         guard let fenetre, jeu != nil else { return }
         if fenetre.alphaValue < 1 {
             NSApp.hideOtherApplications(nil)
@@ -219,7 +253,7 @@ final class Appli: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        fenetre?.makeKeyAndOrderFront(nil)
+        if ferme { rouvrir() } else { fenetre?.makeKeyAndOrderFront(nil) }
         return true
     }
 
@@ -262,7 +296,7 @@ final class Appli: NSObject, NSApplicationDelegate {
             // le menu d'échap au centre (sans le flou du verre, que seul l'écran sait faire : un voile sombre à la place)
             let m = MenuPause()
             let fini = scene.phase == .gagne || scene.phase == .perdu
-            m.montrer(fini ? scene.bilan : "Pause", fini ? [.rejouer, .quitter] : [.reprendre, .recommencer, .quitter], centre: .zero)
+            m.montrer(fini ? scene.bilan : "Pause", fini ? [.rejouer, .fermer] : [.reprendre, .recommencer, .fermer], centre: .zero)
             let rep = m.bitmapImageRepForCachingDisplay(in: m.bounds)!
             m.cacheDisplay(in: m.bounds, to: rep)
             let r = CGRect(x: (CGFloat(w) - m.bounds.width * k) / 2, y: (CGFloat(h) - m.bounds.height * k) / 2,

@@ -6,7 +6,8 @@
 //   mascotte  le héros en grand, en plein lancer, sur un bureau de nuit ; le monstre guette depuis l'encoche
 // Erwan préfère le 2 ; ses variantes : finder-guette (l'encoche et deux yeux), finder-riposte (sourcils froncés, des
 // curseurs, un planté dans lui), finder-fusion (le noir coule sur le visage). Puis le 1 aussi : duel-nuit, duel-action
-// (en plein saut, trois curseurs), duel-gros-plan (plus grand, pour le 32 px), duel-jour.
+// (en plein saut, trois curseurs), duel-gros-plan (plus grand, pour le 32 px), duel-jour. Le gros plan retenu, « trop
+// gentil » : gros-plan-menace (sourcils, dents), gros-plan-furieux (yeux rouges, ciel d'orage), gros-plan-ombre.
 // Usage : swift outils/icone.swift Ressources [duel|finder|mascotte|finder-guette|finder-riposte|finder-fusion|toutes]
 //   une proposition → Ressources/icone-1024.png et Ressources/AppIcon.icns ; toutes → Ressources/propositions/*.png
 import AppKit
@@ -70,7 +71,7 @@ func collines(_ ctx: CGContext, _ teintes: [(CGFloat, CGColor)]) {
 /// Le monstre : il pend de l'encoche (du bord haut jusqu'à `bas`), ses yeux regardent vers `regard`.
 func monstre(_ ctx: CGContext, encoche: CGFloat, tete: CGFloat, bas: CGFloat, yeux: CGFloat, oeil: CGFloat,
              regard: CGVector, bouche: Bool = true, ombre: Bool = false, fache: Bool = false,
-             coulures: [(CGFloat, CGFloat)] = []) {
+             coulures: [(CGFloat, CGFloat)] = [], dents: Bool = false, rouges: Bool = false) {
     let haut = cadre.maxY + 10, cx = S / 2
     let m = CGMutablePath()
     m.move(to: CGPoint(x: cx - encoche, y: haut))
@@ -99,11 +100,24 @@ func monstre(_ ctx: CGContext, encoche: CGFloat, tete: CGFloat, bas: CGFloat, ye
     ctx.restoreGState()
     for s: CGFloat in [-1, 1] {
         let o = CGPoint(x: cx + s * oeil * 2.2, y: yeux)
-        ctx.setFillColor(couleur(0xFFFFFF))
-        ctx.fillEllipse(in: CGRect(x: o.x - oeil, y: o.y - oeil, width: oeil * 2, height: oeil * 2))
-        ctx.setFillColor(couleur(0x000000))
-        let p = oeil * 0.47
-        ctx.fillEllipse(in: CGRect(x: o.x - p + regard.dx * oeil * 0.3, y: o.y - p + regard.dy * oeil * 0.36, width: p * 2, height: p * 2))
+        if rouges {
+            // des yeux rouges qui luisent, la pupille fendue
+            ctx.saveGState()
+            ctx.setShadow(offset: .zero, blur: oeil * 1.2, color: couleur(0xFF2A1A, 0.9))
+            ctx.setFillColor(couleur(0xFF3B1F))
+            ctx.fillEllipse(in: CGRect(x: o.x - oeil, y: o.y - oeil, width: oeil * 2, height: oeil * 2))
+            ctx.restoreGState()
+            ctx.setFillColor(couleur(0xFFD23F, 0.85))
+            ctx.fillEllipse(in: CGRect(x: o.x - oeil * 0.55, y: o.y - oeil * 0.55, width: oeil * 1.1, height: oeil * 1.1))
+            ctx.setFillColor(couleur(0x000000))
+            ctx.fillEllipse(in: CGRect(x: o.x - oeil * 0.16 + regard.dx * oeil * 0.25, y: o.y - oeil * 0.8, width: oeil * 0.32, height: oeil * 1.6))
+        } else {
+            ctx.setFillColor(couleur(0xFFFFFF))
+            ctx.fillEllipse(in: CGRect(x: o.x - oeil, y: o.y - oeil, width: oeil * 2, height: oeil * 2))
+            ctx.setFillColor(couleur(0x000000))
+            let p = oeil * 0.47
+            ctx.fillEllipse(in: CGRect(x: o.x - p + regard.dx * oeil * 0.3, y: o.y - p + regard.dy * oeil * 0.36, width: p * 2, height: p * 2))
+        }
     }
     if fache {
         // les paupières froncées : le haut de chaque œil, côté intérieur, coupé en biais
@@ -119,7 +133,43 @@ func monstre(_ ctx: CGContext, encoche: CGFloat, tete: CGFloat, bas: CGFloat, ye
             ctx.fillPath()
         }
     }
-    if bouche {
+    if dents {
+        // une gueule en croissant, pleine de dents
+        let l = oeil * 3.4, h = oeil * 1.25, y = yeux - oeil * 2.1
+        let g = CGMutablePath()
+        g.move(to: CGPoint(x: cx - l / 2, y: y))
+        g.addQuadCurve(to: CGPoint(x: cx + l / 2, y: y), control: CGPoint(x: cx, y: y + h * 0.25))
+        g.addQuadCurve(to: CGPoint(x: cx - l / 2, y: y), control: CGPoint(x: cx, y: y - h * 1.5))
+        ctx.addPath(g)
+        ctx.setFillColor(couleur(0x5A0A14))
+        ctx.fillPath()
+        ctx.saveGState()
+        ctx.addPath(g)
+        ctx.clip()
+        ctx.setFillColor(couleur(0xFFFFFF))
+        let n = 7
+        for i in 0..<n {
+            let x0 = cx - l / 2 + CGFloat(i) * l / CGFloat(n)
+            let d = CGMutablePath()
+            d.move(to: CGPoint(x: x0, y: y + h))
+            d.addLine(to: CGPoint(x: x0 + l / CGFloat(n), y: y + h))
+            d.addLine(to: CGPoint(x: x0 + l / CGFloat(n) / 2, y: y - h * 0.42))
+            d.closeSubpath()
+            ctx.addPath(d)
+        }
+        ctx.fillPath()
+        for i in 0..<(n - 2) {
+            let x0 = cx - l / 2 + CGFloat(i + 1) * l / CGFloat(n)
+            let d = CGMutablePath()
+            d.move(to: CGPoint(x: x0, y: y - h * 1.2))
+            d.addLine(to: CGPoint(x: x0 + l / CGFloat(n), y: y - h * 1.2))
+            d.addLine(to: CGPoint(x: x0 + l / CGFloat(n) / 2, y: y - h * 0.55))
+            d.closeSubpath()
+            ctx.addPath(d)
+        }
+        ctx.fillPath()
+        ctx.restoreGState()
+    } else if bouche {
         ctx.setFillColor(couleur(0xFF4D3D))
         ctx.fillEllipse(in: CGRect(x: cx - oeil * 0.8, y: yeux - oeil * 2.2, width: oeil * 1.6, height: oeil * 0.6))
     }
@@ -321,6 +371,44 @@ func duelGrosPlan() -> CGImage {
     }
 }
 
+/// Le gros plan, en moins gentil (Erwan : « l'icône 3, mais ça fait trop gentil »).
+func grosPlanMenace() -> CGImage {
+    icone { ctx in
+        ciel(ctx, [0xF27A45, 0xB43C7A, 0x4A2A8C, 0x1A1650], [0, 0.4, 0.72, 1])
+        monstre(ctx, encoche: 175, tete: 245, bas: 600, yeux: 744, oeil: 42, regard: CGVector(dx: 0.5, dy: -0.85),
+                fache: true, dents: true)
+        dock(ctx, CGRect(x: 150, y: 52, width: 724, height: 110))
+        heros(ctx, x: 455, pied: 150, k: 1.3)
+        curseur(ctx, pointe: CGPoint(x: 618, y: 590), e: 9.5)
+    }
+}
+
+func grosPlanFurieux() -> CGImage {
+    icone { ctx in
+        ciel(ctx, [0xD8342C, 0x8E1F52, 0x3A1250, 0x120A2A], [0, 0.38, 0.7, 1])
+        monstre(ctx, encoche: 175, tete: 245, bas: 600, yeux: 744, oeil: 42, regard: CGVector(dx: 0.5, dy: -0.85),
+                fache: true, dents: true, rouges: true)
+        dock(ctx, CGRect(x: 150, y: 52, width: 724, height: 110))
+        heros(ctx, x: 455, pied: 150, k: 1.3)
+        curseur(ctx, pointe: CGPoint(x: 618, y: 590), e: 9.5)
+    }
+}
+
+func grosPlanOmbre() -> CGImage {
+    icone { ctx in
+        ciel(ctx, [0x9C2236, 0x5A1A4E, 0x221244, 0x0C0820], [0, 0.35, 0.68, 1])
+        monstre(ctx, encoche: 190, tete: 290, bas: 540, yeux: 712, oeil: 46, regard: CGVector(dx: 0.3, dy: -0.95),
+                ombre: true, fache: true, dents: true, rouges: true)
+        // son ombre qui tombe sur le héros
+        let nuit = CGGradient(colorsSpace: espace, colors: [couleur(0x000000, 0), couleur(0x000000, 0.5), couleur(0x000000, 0)] as CFArray,
+                              locations: [0, 0.45, 1])!
+        ctx.drawLinearGradient(nuit, start: CGPoint(x: 0, y: 760), end: CGPoint(x: 0, y: 260), options: [])
+        dock(ctx, CGRect(x: 150, y: 52, width: 724, height: 110))
+        heros(ctx, x: 455, pied: 150, k: 1.18)
+        curseur(ctx, pointe: CGPoint(x: 600, y: 520), e: 8.5)
+    }
+}
+
 /// Le jour : ciel clair, collines vertes, plus gai.
 func duelJour() -> CGImage {
     icone { ctx in
@@ -405,7 +493,8 @@ func ecrire(_ image: CGImage, _ cote: Int, _ url: URL) {
 let propositions: [String: () -> CGImage] = ["duel": duel, "finder": finderMordu, "mascotte": mascotte,
                                              "finder-guette": finderGuette, "finder-riposte": finderRiposte, "finder-fusion": finderFusion,
                                              "duel-nuit": duelNuit, "duel-action": duelAction, "duel-gros-plan": duelGrosPlan,
-                                             "duel-jour": duelJour]
+                                             "duel-jour": duelJour, "gros-plan-menace": grosPlanMenace,
+                                             "gros-plan-furieux": grosPlanFurieux, "gros-plan-ombre": grosPlanOmbre]
 try? FileManager.default.createDirectory(at: dossier, withIntermediateDirectories: true)
 if choix == "toutes" {
     let d = dossier.appendingPathComponent("propositions")

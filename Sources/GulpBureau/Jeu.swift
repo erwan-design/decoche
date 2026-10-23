@@ -11,7 +11,7 @@ import SpriteKit
 /// remplacer les lasers par des souris (le curseur de la souris) ; la fin n'est pas « avalé ».
 ///
 /// Game design :
-/// - Le Dock est ta base : tu ne te déplaces que dessus (← →), tu sautes (↑), tu lances un curseur (espace) ;
+/// - Le Dock est ta base : tu ne te déplaces que dessus (← → ou Q D), tu sautes (↑ ou Z), tu lances un curseur (espace) ;
 ///   un mini menu au lancement (Jouer), à la fin (Rejouer), et sur échap (Reprendre).
 /// - Un code couleur (Erwan : « j'ai du mal à faire la différence ») : rouge = ses apps (danger), vert = tes membres
 ///   perdus (un anneau qui se vide : le temps qu'il te reste), or = les bonus.
@@ -261,7 +261,7 @@ final class SceneJeu: SKScene {
         heros.racine.zPosition = 30
         addChild(heros.racine)
         etiquette(aide, 18, .bold)
-        aide.text = "← →  bouger     ↑  sauter     espace  lancer un curseur, puis va le reprendre     échap  menu"
+        aide.text = Clavier.aide + ", puis va le reprendre    échap  menu"
         aide.position = CGPoint(x: size.width / 2, y: sol + heros.hauteur + 90 * ks)
         etiquette(bulle, 16, .heavy)
         bulle.isHidden = true
@@ -431,12 +431,12 @@ final class SceneJeu: SKScene {
 
     private func piloter(_ dt: Double) {
         var voulu: CGFloat = 0
-        var saute = touches.contains(126)
-        var tire = touches.contains(49)
+        var saute = !touches.isDisjoint(with: Clavier.haut)
+        var tire = touches.contains(Clavier.espace)
         if robot { (voulu, saute, tire) = pilote() }
         else {
-            if touches.contains(123) { voulu -= 1 }
-            if touches.contains(124) { voulu += 1 }
+            if !touches.isDisjoint(with: Clavier.gauche) { voulu -= 1 }
+            if !touches.isDisjoint(with: Clavier.droite) { voulu += 1 }
         }
         if phase != .combat { saute = false; tire = false }
         // sans jambes, il se traîne sur le Dock
