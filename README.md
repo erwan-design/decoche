@@ -1,16 +1,23 @@
-# GULP · Bureau (exploration Mac, 23/10/2026)
+# GULP · Bureau (né d'une exploration Mac, 23/10/2026)
 
-Idée d'Erwan, en parallèle de GULP sur iPhone : sur les Mac à encoche, le monstre est **dans l'encoche** et le jeu se
-joue **sur le vrai bureau**. Il mange les pixels du fond d'écran ; toi, tu le combats au laser depuis le bas de
-l'écran. Les Mac sans encoche (écran externe, iMac) en reçoivent une fabriquée, au milieu de la barre des menus :
-le concept tient sur tous les Mac.
+Idée d'Erwan, en parallèle de GULP sur iPhone : sur les Mac à encoche, le monstre fait corps avec **l'encoche** et le
+jeu se joue **sur le vrai bureau**. Il se défend ; toi, depuis le Dock, tu le combats à coups de curseurs. Les Mac
+sans encoche (écran externe, iMac) en reçoivent une fabriquée, au milieu de la barre des menus : le concept tient sur
+tous les Mac.
+
+![L'icône](Ressources/icone-1024.png)
 
 ## Jouer
 
 Double-cliquer `build/GULP Bureau.app` (la refaire : `outils/app.sh`). Tes apps sont masquées au lancement (le bureau
-est dégagé) et reviennent quand tu quittes (**échap** ou ⌘Q). Si tu cliques ailleurs, le jeu se met en pause.
+est dégagé) et reviennent quand tu quittes.
 
-- **← →** : marcher sur le Dock (ta base) · **↑** : sauter · **espace** : lancer un curseur
+- **← →** : marcher sur le Dock (ta base) · **↑** : sauter · **espace** : lancer un curseur · **échap** : le menu
+- **Le menu** (retour d'Erwan : « un menu plus clair pour échap le jeu ») : un panneau de verre avec l'icône,
+  Reprendre (échap), Recommencer, Quitter GULP (⌘Q) ; ↑ ↓ et espace, ou la souris. En fin de partie, « Rejouer ».
+- **Le jeu ne bloque jamais le Mac** (Erwan s'est retrouvé coincé le 24/10) : si tu cliques ailleurs, il s'efface,
+  se met en pause sur son menu et te rend tes apps ; un clic sur GULP dans le Dock le ramène. Et la sortie ne dépend
+  plus de la fin d'un fondu (qui n'arrive jamais quand l'app est en arrière-plan : la cause du blocage).
 
 ## Le jeu (brief d'Erwan du 23/10, après quatre essais refusés)
 
@@ -29,7 +36,7 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   deux coups). Sous tes pieds, tes curseurs : pleins en main, pâles quand ils sont partis.
 - **Le monstre** fait corps avec l'encoche (taille fixe). Il sort pour attaquer, puis se cache ; caché, il ne laisse
   qu'un liseré noir sous l'encoche, avec ses yeux (l'encoche d'un MacBook n'a pas de pixels). Trop touché, il rentre
-  plus tôt. Trois colères selon sa vie (40 coups de curseur).
+  plus tôt. Trois colères selon sa vie (42 coups de curseur).
 - **Il te balance tes apps d'en haut** : en cloche sur toi (la première là où tu vas), ou sur ce que tu as laissé sur
   le Dock (tes curseurs, un membre perdu : aller les chercher est un risque) ; une pluie d'icônes ; furieux, le rayon de
   ses yeux balaie le Dock (à sauter). Les apps qui sortaient du Dock sont retirées (Erwan n'en était pas sûr).
@@ -46,6 +53,8 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   - **Viseur** (8 s) : tes curseurs vont le chercher, et te reviennent seuls dans la main.
   - **Roue multicolore** (3 lancers) : ton curseur devient la roue d'attente ; s'il la prend, il rame 3 s, figé dehors ;
     elle retombe en curseur normal.
+  - **Curseur bazooka**, le bonus ++ (retour d'Erwan), plus rare, pastille dorée : 2 roquettes ; il part lentement,
+    accélère, explose au premier contact : 5 coups d'un coup, et toutes ses apps alentour cassées.
   - **+1** : un curseur de plus (jusqu'à 5). Et le **membre de rechange**, s'il t'en manque un.
 
   Le même boost ramassé deux fois dure plus longtemps.
@@ -54,14 +63,16 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
 
 ## Comment ça tient sur le vrai bureau
 
-- Deux fenêtres sans bord : le **fond en gros pixels**, posé juste au-dessus du vrai fond d'écran (niveau du bureau
-  + 1) — les icônes du bureau, le Dock, la barre des menus restent les vrais, par-dessus ; et le **jeu**, transparent,
-  au-dessus de tout (même de la barre des menus, pour sortir de l'encoche), que la souris traverse.
-- Le fond d'écran exact de l'écran (`Bureau.swift`) : le choix du système dans
+- Une fenêtre sans bord, transparente, au-dessus de tout (même de la barre des menus, pour sortir de l'encoche), que
+  la souris traverse (sauf menu ouvert). Dessous, ton vrai bureau, Aerial animé compris ; l'ancienne copie du fond en
+  gros pixels (du temps où il le mangeait) est retirée.
+- Le fond d'écran exact de l'écran (`Bureau.swift`) ne sert plus qu'aux captures : le choix du système dans
   `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist` pour cet écran (une image, ou un **Aerial** :
   une image tirée de sa vidéo), sinon NSWorkspace ; cadré comme « Remplir l'écran ». Aucune autorisation demandée.
 - L'encoche : `auxiliaryTopLeftArea` / `auxiliaryTopRightArea` de NSScreen ; sans elles, une encoche de 196 pt de la
   hauteur de la barre des menus. Le monstre est à l'échelle de l'écran (×1 sur un MacBook, jusqu'à ×2,2).
+- L'icône est dessinée en code (`outils/icone.swift` → `Ressources/AppIcon.icns`) : un bureau au coucher du soleil,
+  le monstre qui pend de l'encoche, un curseur lancé vers lui, le Dock.
 
 ## Pour vérifier sans rien afficher
 
@@ -71,6 +82,6 @@ swift build -c release
 ```
 Le robot joue, avec un temps de réaction humain (0,3 s) : il esquive, saute le rayon, va rechercher ses membres et
 ses curseurs, ramasse les bonus, lance sous le monstre. La console donne l'état (curseurs en main, coups reçus, membres
-rattrapés, boost, bonus). Mesures (écran 3440 × 1440, 16 parties) : il gagne 13 fois sur 16, en 1 min 30 à 2 min 30 ;
-les défaites arrivent à la toute fin (le monstre à 1-8 PV). Le levier qui a le plus compté : une zone de touche juste
+rattrapés, boost, bonus) ; `--menu` ajoute le menu d'échap à l'image. Mesures (écran 3440 × 1440, 20 parties) : il
+gagne 17 fois sur 20, en 1 min 30 à 2 min 30 ; les défaites arrivent à la dernière colère. Le levier qui a le plus compté : une zone de touche juste
 (une app qui frôle ne touche pas).

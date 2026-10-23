@@ -3,23 +3,28 @@ import SpriteKit
 
 /// GULP · Bureau (voir Jeu.swift) : un combat contre le monstre de l'encoche, sur ton vrai bureau.
 ///
-/// Deux fenêtres sur l'écran principal :
-/// - le fond d'écran en gros pixels, juste au-dessus du vrai fond (sous les icônes, le Dock, la barre des menus) ;
-/// - le jeu, transparente, au-dessus de tout (même de la barre des menus, pour que le monstre sorte de l'encoche).
-/// Au lancement, les autres apps sont masquées (le bureau est dégagé) ; elles reviennent en quittant.
+/// Une fenêtre sur l'écran principal : le jeu, transparent, au-dessus de tout (même de la barre des menus, pour que le
+/// monstre sorte de l'encoche) ; la souris passe au travers, sauf quand le menu est ouvert. Ton vrai bureau reste
+/// dessous (un Aerial continue de bouger). Au lancement, les autres apps sont masquées ; elles reviennent en quittant.
+/// Ne jamais bloquer le Mac (Erwan s'est retrouvé coincé, 24/10) :
+/// - échap ouvre le menu (reprendre, recommencer, quitter) ; ⌘Q quitte ;
+/// - si tu cliques ailleurs, le jeu s'efface, se met en pause sur son menu et te rend tes apps ; un clic sur GULP dans
+///   le Dock le ramène ;
+/// - en quittant, on n'attend pas la fin du fondu (en arrière-plan, elle n'arrive jamais) : un minuteur répond.
 ///
-///   GulpBureau                                    jouer (← → ↑, espace pour lancer un curseur ; échap pour quitter)
+///   GulpBureau                                    jouer (← → ↑, espace pour lancer un curseur ; échap : le menu)
 ///   GulpBureau --capture f.png [--secondes 30]    une image de la partie jouée par le robot, sans rien afficher
+///              [--menu]                           … avec le menu d'échap par-dessus
 final class FenetreBureau: NSWindow {
     override var canBecomeKey: Bool { true }
 }
 
 final class Appli: NSObject, NSApplicationDelegate {
-    private var fenetres: [NSWindow] = []
+    private var fenetre: NSWindow?
     private var jeu: SceneJeu?
     private var vueJeu: SKView?
     private var bureau: Bureau?
-    private var papier: ScenePapier?
+    private let menu = MenuPause()
     private var signalSource: DispatchSourceSignal?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -33,36 +38,36 @@ final class Appli: NSObject, NSApplicationDelegate {
         installerMenu()
         let ecran = NSScreen.main ?? NSScreen.screens[0]
         let bureau = Bureau.charger(ecran)
-        let papier = ScenePapier(bureau: bureau)
         self.bureau = bureau
-        self.papier = papier
 
-        // le fond d'écran : juste au-dessus du vrai, sous les icônes du bureau
-        let niveauFond = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1)
-        let fond = fenetre(ecran.frame, niveau: niveauFond, opaque: true)
-        let vueFond = SKView(frame: CGRect(origin: .zero, size: ecran.frame.size))
-        vueFond.presentScene(papier)
-        fond.contentView = vueFond
-        // un fondu depuis le vrai fond : l'image figée (d'un Aerial qui bouge) ne saute pas aux yeux
-        fond.alphaValue = 0
-        fond.orderFront(nil)
-        NSAnimationContext.runAnimationGroup { c in
-            c.duration = 0.9
-            fond.animator().alphaValue = 1
-        }
-
-        // le jeu : au-dessus de tout, la souris passe au travers
-        let dessus = fenetre(ecran.frame, niveau: NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1), opaque: false)
-        let vue = SKView(frame: CGRect(origin: .zero, size: ecran.frame.size))
+        // le jeu : au-dessus de tout ; la souris passe au travers (sauf menu ouvert)
+        let f = FenetreBureau(contentRect: ecran.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        f.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+        f.isOpaque = false
+        f.backgroundColor = .clear
+        f.hasShadow = false
+        f.ignoresMouseEvents = true
+        f.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+        f.isReleasedWhenClosed = false
+        f.setFrame(ecran.frame, display: true)
+        let conteneur = NSView(frame: CGRect(origin: .zero, size: ecran.frame.size))
+        let vue = SKView(frame: conteneur.bounds)
         vue.allowsTransparency = true
-        dessus.contentView = vue
+        vue.autoresizingMask = [.width, .height]
+        conteneur.addSubview(vue)
+        menu.setFrameOrigin(NSPoint(x: (conteneur.bounds.width - menu.frame.width) / 2,
+                                    y: (conteneur.bounds.height - menu.frame.height) / 2))
+        menu.isHidden = true
+        menu.valider = { [weak self] c in self?.choix(c) }
+        conteneur.addSubview(menu)
+        f.contentView = conteneur
         vueJeu = vue
+        fenetre = f
         nouvellePartie(demo: args.contains("--demo"))
-        fenetres = [fond, dessus]
 
         NSApp.hideOtherApplications(nil)
         NSApp.activate(ignoringOtherApps: true)
-        dessus.makeKeyAndOrderFront(nil)
+        f.makeKeyAndOrderFront(nil)
 
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] e in
             self?.clavier(e)
@@ -80,35 +85,76 @@ final class Appli: NSObject, NSApplicationDelegate {
     }
 
     private func nouvellePartie(demo: Bool) {
-        guard let bureau, let papier, let vueJeu else { return }
-        let scene = SceneJeu(bureau: bureau, papier: papier)
+        guard let bureau, let vueJeu else { return }
+        let scene = SceneJeu(bureau: bureau)
         scene.robot = demo
         jeu = scene
         vueJeu.presentScene(scene)
     }
 
-    private func fenetre(_ cadre: CGRect, niveau: NSWindow.Level, opaque: Bool) -> NSWindow {
-        let f = FenetreBureau(contentRect: cadre, styleMask: .borderless, backing: .buffered, defer: false)
-        f.level = niveau
-        f.isOpaque = opaque
-        f.backgroundColor = opaque ? .black : .clear
-        f.hasShadow = false
-        f.ignoresMouseEvents = true
-        f.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
-        f.isReleasedWhenClosed = false
-        f.setFrame(cadre, display: true)
-        return f
-    }
+    // MARK: Le clavier et le menu
+
+    private var menuOuvert: Bool { !menu.isHidden }
 
     private func clavier(_ e: NSEvent) {
         guard let jeu else { return }
+        if e.type == .keyDown, e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "q" {
+            NSApp.terminate(nil)
+            return
+        }
+        if menuOuvert {
+            guard e.type == .keyDown else { return }
+            switch e.keyCode {
+            case 126: menu.monter()
+            case 125: menu.descendre()
+            case 49, 36, 76: if !e.isARepeat { choix(menu.choisi) }
+            case 53: if !e.isARepeat { choix(.reprendre) }
+            default: break
+            }
+            return
+        }
         if e.type == .keyDown {
-            if e.keyCode == 53 { NSApp.terminate(nil); return }
-            if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "q" { NSApp.terminate(nil); return }
+            if e.keyCode == 53 { ouvrirMenu(); return }
             if e.keyCode == 49, !e.isARepeat { jeu.recommencer() }
             jeu.touches.insert(e.keyCode)
         } else {
             jeu.touches.remove(e.keyCode)
+        }
+    }
+
+    private func ouvrirMenu() {
+        guard let jeu, !menuOuvert else { return }
+        jeu.touches = []
+        jeu.enPause = true
+        let fini = jeu.phase == .gagne || jeu.phase == .perdu
+        menu.montrer(jeu.phase == .gagne ? "Encoche libérée" : (jeu.phase == .perdu ? "À la corbeille" : "Pause"), fini: fini)
+        menu.alphaValue = 0
+        menu.isHidden = false
+        NSAnimationContext.runAnimationGroup { c in
+            c.duration = 0.16
+            menu.animator().alphaValue = 1
+        }
+        fenetre?.ignoresMouseEvents = false
+    }
+
+    private func fermerMenu() {
+        menu.isHidden = true
+        fenetre?.ignoresMouseEvents = true
+        jeu?.enPause = false
+    }
+
+    private func choix(_ c: MenuPause.Choix) {
+        guard let jeu else { return }
+        switch c {
+        case .reprendre:
+            let fini = jeu.phase == .gagne || jeu.phase == .perdu
+            fermerMenu()
+            if fini { nouvellePartie(demo: false) }
+        case .recommencer:
+            fermerMenu()
+            nouvellePartie(demo: false)
+        case .quitter:
+            NSApp.terminate(nil)
         }
     }
 
@@ -122,13 +168,19 @@ final class Appli: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = menu
     }
 
-    /// En quittant : le jeu s'efface en fondu, puis les apps reviennent.
+    // MARK: Ne jamais bloquer le Mac
+
+    /// En quittant : le jeu s'efface en fondu, puis les apps reviennent. La réponse vient d'un minuteur (la fin d'un
+    /// fondu n'arrive jamais quand l'app est en arrière-plan : vérifié le 24/10).
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard jeu != nil, !fenetres.isEmpty else { return .terminateNow }
-        NSAnimationContext.runAnimationGroup({ c in
-            c.duration = 0.45
-            for f in fenetres { f.animator().alphaValue = 0 }
-        }, completionHandler: { NSApp.reply(toApplicationShouldTerminate: true) })
+        guard let fenetre, jeu != nil else { return .terminateNow }
+        NSAnimationContext.runAnimationGroup { c in
+            c.duration = 0.3
+            fenetre.animator().alphaValue = 0
+        }
+        let t = Timer(timeInterval: 0.32, repeats: false) { _ in NSApp.reply(toApplicationShouldTerminate: true) }
+        RunLoop.main.add(t, forMode: .common)
+        RunLoop.main.add(t, forMode: .modalPanel)
         return .terminateLater
     }
 
@@ -136,14 +188,33 @@ final class Appli: NSObject, NSApplicationDelegate {
         if jeu != nil { NSApp.unhideAllApplications(nil) }
     }
 
+    /// Tu as cliqué ailleurs : le jeu s'efface, en pause sur son menu, et tes apps reviennent.
     func applicationDidResignActive(_ notification: Notification) {
-        jeu?.touches = []
-        jeu?.enPause = true
+        guard jeu != nil else { return }
+        ouvrirMenu()
+        menu.alphaValue = 1
+        fenetre?.alphaValue = 0
+        fenetre?.ignoresMouseEvents = true
+        NSApp.unhideAllApplications(nil)
     }
 
+    /// De retour sur GULP (son icône dans le Dock) : le jeu revient, sur son menu ; tes apps se masquent de nouveau.
     func applicationDidBecomeActive(_ notification: Notification) {
-        jeu?.enPause = false
-        fenetres.last?.makeKeyAndOrderFront(nil)
+        guard let fenetre, jeu != nil else { return }
+        if fenetre.alphaValue < 1 {
+            NSApp.hideOtherApplications(nil)
+            NSAnimationContext.runAnimationGroup { c in
+                c.duration = 0.25
+                fenetre.animator().alphaValue = 1
+            }
+        }
+        fenetre.ignoresMouseEvents = !menuOuvert
+        fenetre.makeKeyAndOrderFront(nil)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        fenetre?.makeKeyAndOrderFront(nil)
+        return true
     }
 
     // MARK: La capture (pour vérifier sans toucher à l'écran)
@@ -151,32 +222,27 @@ final class Appli: NSObject, NSApplicationDelegate {
     private func capturer(vers chemin: String, apres secondes: Double) {
         let ecran = NSScreen.main ?? NSScreen.screens[0]
         let bureau = Bureau.charger(ecran)
-        let papier = ScenePapier(bureau: bureau)
-        let scene = SceneJeu(bureau: bureau, papier: papier)
+        let scene = SceneJeu(bureau: bureau)
         scene.robot = true
         let cadre = CGRect(origin: .zero, size: bureau.taille)
         let f = NSWindow(contentRect: cadre.offsetBy(dx: -40000, dy: 0), styleMask: .borderless, backing: .buffered, defer: false)
-        let conteneur = NSView(frame: cadre)
-        let v1 = SKView(frame: cadre), v2 = SKView(frame: cadre)
-        v2.allowsTransparency = true
-        conteneur.addSubview(v1)
-        conteneur.addSubview(v2)
-        f.contentView = conteneur
-        v1.presentScene(papier)
-        v2.presentScene(scene)
-        v1.isPaused = true
-        v2.isPaused = true
+        let v = SKView(frame: cadre)
+        v.allowsTransparency = true
+        f.contentView = v
+        v.presentScene(scene)
+        v.isPaused = true
         scene.simuler(secondes)
         print(scene.resume)
-        guard let a = v1.texture(from: papier)?.cgImage(), let b = v2.texture(from: scene)?.cgImage() else {
+        guard let b = v.texture(from: scene)?.cgImage() else {
             print("capture impossible"); return
         }
-        let w = a.width, h = a.height
+        // le fond d'écran (celui que le système affiche), puis le jeu par-dessus
+        let w = b.width, h = b.height
         let k = CGFloat(w) / bureau.taille.width
         let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                             space: CGColorSpace(name: CGColorSpace.sRGB)!,
                             bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue)!
-        ctx.draw(a, in: CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.draw(bureau.fond, in: CGRect(x: 0, y: 0, width: w, height: h))
         // la barre des menus et le Dock, en silhouettes, pour juger de la place
         ctx.setFillColor(CGColor(gray: 0, alpha: 0.25))
         ctx.fill(CGRect(x: 0, y: CGFloat(h) - bureau.barreMenus * k, width: CGFloat(w), height: bureau.barreMenus * k))
@@ -186,6 +252,20 @@ final class Appli: NSObject, NSApplicationDelegate {
             ctx.fill(CGRect(x: (CGFloat(w) - dw) / 2, y: 4 * k, width: dw, height: (bureau.hautDock - 8) * k))
         }
         ctx.draw(b, in: CGRect(x: 0, y: 0, width: w, height: h))
+        if CommandLine.arguments.contains("--menu") {
+            // le menu d'échap au centre (sans le flou du verre, que seul l'écran sait faire : un voile sombre à la place)
+            let m = MenuPause()
+            m.montrer(scene.phase == .gagne ? "Encoche libérée" : (scene.phase == .perdu ? "À la corbeille" : "Pause"),
+                      fini: scene.phase == .gagne || scene.phase == .perdu)
+            let rep = m.bitmapImageRepForCachingDisplay(in: m.bounds)!
+            m.cacheDisplay(in: m.bounds, to: rep)
+            let r = CGRect(x: (CGFloat(w) - m.bounds.width * k) / 2, y: (CGFloat(h) - m.bounds.height * k) / 2,
+                           width: m.bounds.width * k, height: m.bounds.height * k)
+            ctx.setFillColor(CGColor(gray: 0.12, alpha: 0.82))
+            ctx.addPath(CGPath(roundedRect: r, cornerWidth: 22 * k, cornerHeight: 22 * k, transform: nil))
+            ctx.fillPath()
+            if let c = rep.cgImage { ctx.draw(c, in: r) }
+        }
         let image = ctx.makeImage()!
         try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: chemin))
         print("capture : \(chemin)")
