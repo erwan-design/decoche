@@ -72,7 +72,9 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
 - L'encoche : `auxiliaryTopLeftArea` / `auxiliaryTopRightArea` de NSScreen ; sans elles, une encoche de 196 pt de la
   hauteur de la barre des menus. Le monstre est à l'échelle de l'écran (×1 sur un MacBook, jusqu'à ×2,2).
 - L'icône est dessinée en code (`outils/icone.swift` → `Ressources/AppIcon.icns`) : un bureau au coucher du soleil,
-  le monstre qui pend de l'encoche, un curseur lancé vers lui, le Dock.
+  le monstre qui pend de l'encoche, et le héros (« j'aurais mis aussi le perso ») debout sur le Dock, bras levé, qui
+  lui lance un curseur. Sa tête est une tuile bleue à nous, pas le visage du Finder (une marque d'Apple : une icône
+  qui la reprend serait refusée à la publication) ; son corps, des tuiles d'apps.
 
 ## Pour vérifier sans rien afficher
 

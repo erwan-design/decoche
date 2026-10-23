@@ -1,5 +1,7 @@
 // L'icône de GULP · Bureau, dessinée en code : un bureau au coucher du soleil, le monstre noir qui pend de l'encoche
-// (ses yeux, sa petite bouche rouge), un curseur lancé vers lui, et le Dock en bas.
+// (ses yeux, sa petite bouche rouge), et le héros (Erwan : « j'aurais mis aussi le perso ») debout sur le Dock, qui
+// lui lance un curseur. Sa tête est une tuile à nous, pas le visage du Finder (une marque d'Apple) ; son corps, des
+// tuiles d'apps, comme en jeu.
 // Usage : swift outils/icone.swift Ressources   →   Ressources/icone-1024.png et Ressources/AppIcon.icns
 import AppKit
 
@@ -64,31 +66,31 @@ func dessiner() -> CGImage {
     // le monstre : il pend de l'encoche, en haut au milieu
     let haut = cadre.maxY + 10
     let cx = S / 2
-    let demiEncoche: CGFloat = 150, demiTete: CGFloat = 205, bas: CGFloat = 560
+    let demiEncoche: CGFloat = 140, demiTete: CGFloat = 190, bas: CGFloat = 640
     let m = CGMutablePath()
     m.move(to: CGPoint(x: cx - demiEncoche, y: haut))
     m.addCurve(to: CGPoint(x: cx - demiTete, y: (haut + bas) / 2 - 10),
-               control1: CGPoint(x: cx - demiEncoche, y: haut - 60), control2: CGPoint(x: cx - demiTete, y: haut - 70))
+               control1: CGPoint(x: cx - demiEncoche, y: haut - 50), control2: CGPoint(x: cx - demiTete, y: haut - 60))
     m.addCurve(to: CGPoint(x: cx, y: bas),
-               control1: CGPoint(x: cx - demiTete, y: bas + 40), control2: CGPoint(x: cx - demiTete * 0.55, y: bas))
+               control1: CGPoint(x: cx - demiTete, y: bas + 36), control2: CGPoint(x: cx - demiTete * 0.55, y: bas))
     m.addCurve(to: CGPoint(x: cx + demiTete, y: (haut + bas) / 2 - 10),
-               control1: CGPoint(x: cx + demiTete * 0.55, y: bas), control2: CGPoint(x: cx + demiTete, y: bas + 40))
+               control1: CGPoint(x: cx + demiTete * 0.55, y: bas), control2: CGPoint(x: cx + demiTete, y: bas + 36))
     m.addCurve(to: CGPoint(x: cx + demiEncoche, y: haut),
-               control1: CGPoint(x: cx + demiTete, y: haut - 70), control2: CGPoint(x: cx + demiEncoche, y: haut - 60))
+               control1: CGPoint(x: cx + demiTete, y: haut - 60), control2: CGPoint(x: cx + demiEncoche, y: haut - 50))
     m.closeSubpath()
     ctx.addPath(m)
     ctx.setFillColor(couleur(0x000000))
     ctx.fillPath()
-    // ses yeux, qui regardent le curseur ; sa petite bouche rouge
+    // ses yeux, qui regardent le curseur qui arrive ; sa petite bouche rouge
     for s: CGFloat in [-1, 1] {
-        let o = CGPoint(x: cx + s * 82, y: 690)
+        let o = CGPoint(x: cx + s * 76, y: 744)
         ctx.setFillColor(couleur(0xFFFFFF))
-        ctx.fillEllipse(in: CGRect(x: o.x - 38, y: o.y - 38, width: 76, height: 76))
+        ctx.fillEllipse(in: CGRect(x: o.x - 34, y: o.y - 34, width: 68, height: 68))
         ctx.setFillColor(couleur(0x000000))
-        ctx.fillEllipse(in: CGRect(x: o.x - 18 - 10, y: o.y - 18 - 14, width: 36, height: 36))
+        ctx.fillEllipse(in: CGRect(x: o.x - 16 + 9, y: o.y - 16 - 12, width: 32, height: 32))
     }
     ctx.setFillColor(couleur(0xFF4D3D))
-    ctx.fillEllipse(in: CGRect(x: cx - 30, y: 600, width: 60, height: 22))
+    ctx.fillEllipse(in: CGRect(x: cx - 27, y: 668, width: 54, height: 20))
 
     // le Dock, en bas : du verre et quelques apps
     let dock = CGRect(x: 230, y: 150, width: 564, height: 96)
@@ -102,25 +104,78 @@ func dessiner() -> CGImage {
         ctx.fillPath()
     }
 
-    // le curseur lancé vers lui, avec sa traînée
-    ctx.setStrokeColor(couleur(0xFFFFFF, 0.55))
-    ctx.setLineWidth(12)
+    // le héros, debout sur le Dock : des tuiles d'apps, une ombre douce sous chacune
+    func tuile(_ r: CGRect, _ c: CGColor, _ angle: CGFloat = 0) {
+        ctx.saveGState()
+        ctx.translateBy(x: r.midX, y: r.midY)
+        ctx.rotate(by: angle)
+        ctx.setShadow(offset: CGSize(width: 0, height: -5), blur: 12, color: couleur(0x000000, 0.35))
+        let local = CGRect(x: -r.width / 2, y: -r.height / 2, width: r.width, height: r.height)
+        ctx.addPath(CGPath(roundedRect: local, cornerWidth: r.width * 0.24, cornerHeight: r.height * 0.24, transform: nil))
+        ctx.setFillColor(c)
+        ctx.fillPath()
+        ctx.restoreGState()
+    }
+    let hx: CGFloat = 470, pied = dock.maxY + 2
+    tuile(CGRect(x: hx - 66, y: pied, width: 58, height: 58), couleur(0xFF375F), 0.08)
+    tuile(CGRect(x: hx + 8, y: pied, width: 58, height: 58), couleur(0xBF5AF2), -0.08)
+    tuile(CGRect(x: hx - 112, y: pied + 92, width: 56, height: 56), couleur(0x34C759), -0.35)
+    // le torse : une tuile claire, ses petites apps en grille
+    let torse = CGRect(x: hx - 58, y: pied + 52, width: 116, height: 106)
+    tuile(torse, couleur(0xF2F2F7))
+    let points = [0xFF3B30, 0xFF9F0A, 0x34C759, 0x0A84FF, 0xBF5AF2, 0xFF375F, 0x5AC8FA, 0xFFD60A, 0x30D158]
+    for (i, c) in points.enumerated() {
+        let x = torse.minX + 24 + CGFloat(i % 3) * 30, y = torse.maxY - 32 - CGFloat(i / 3) * 28
+        ctx.setFillColor(couleur(UInt32(c)))
+        ctx.addPath(CGPath(roundedRect: CGRect(x: x, y: y, width: 18, height: 18), cornerWidth: 5, cornerHeight: 5, transform: nil))
+        ctx.fillPath()
+    }
+    // le bras qui lance, levé vers le curseur
+    tuile(CGRect(x: hx + 66, y: pied + 196, width: 56, height: 56), couleur(0xFF9F0A), 0.5)
+    // la tête : une tuile bleue qui sourit, les yeux levés vers le monstre
+    let tete = CGRect(x: hx - 74, y: pied + 150, width: 148, height: 148)
+    ctx.saveGState()
+    ctx.setShadow(offset: CGSize(width: 0, height: -6), blur: 14, color: couleur(0x000000, 0.35))
+    let crane = CGPath(roundedRect: tete, cornerWidth: 38, cornerHeight: 38, transform: nil)
+    ctx.addPath(crane)
+    ctx.setFillColor(couleur(0x1E6FD9))
+    ctx.fillPath()
+    ctx.restoreGState()
+    ctx.saveGState()
+    ctx.addPath(crane)
+    ctx.clip()
+    let bleu = CGGradient(colorsSpace: espace, colors: [couleur(0x6CC4FF), couleur(0x1E6FD9)] as CFArray, locations: [0, 1])!
+    ctx.drawLinearGradient(bleu, start: CGPoint(x: 0, y: tete.maxY), end: CGPoint(x: 0, y: tete.minY), options: [])
+    ctx.restoreGState()
+    ctx.setFillColor(couleur(0x0B2447))
+    for dx: CGFloat in [-30, 30] {
+        ctx.fillEllipse(in: CGRect(x: tete.midX + dx - 11 + 4, y: tete.midY + 14, width: 22, height: 32))
+    }
+    ctx.setStrokeColor(couleur(0x0B2447))
+    ctx.setLineWidth(9)
     ctx.setLineCap(.round)
-    for (dx, l) in [(CGFloat(-26), CGFloat(70)), (CGFloat(8), CGFloat(110)), (CGFloat(42), CGFloat(70))] {
-        ctx.move(to: CGPoint(x: 512 + dx, y: 300))
-        ctx.addLine(to: CGPoint(x: 512 + dx, y: 300 + l))
+    ctx.addArc(center: CGPoint(x: tete.midX, y: tete.midY - 6), radius: 36, startAngle: .pi * 1.18, endAngle: .pi * 1.82, clockwise: false)
+    ctx.strokePath()
+
+    // le curseur qui part de sa main vers le monstre, avec sa traînée
+    ctx.setStrokeColor(couleur(0xFFFFFF, 0.6))
+    ctx.setLineWidth(10)
+    for k: CGFloat in [0, 1, 2] {
+        let a = CGPoint(x: 612 + k * 20, y: 524 - k * 6)
+        ctx.move(to: a)
+        ctx.addLine(to: CGPoint(x: a.x + 22, y: a.y - 36))
         ctx.strokePath()
     }
     ctx.saveGState()
-    ctx.translateBy(x: 470, y: 560)
-    ctx.scaleBy(x: 11, y: -11)
+    ctx.translateBy(x: 588, y: 642)
+    ctx.scaleBy(x: 8.5, y: -8.5)
     let fleche: [CGPoint] = [CGPoint(x: 1, y: 1), CGPoint(x: 1, y: 17), CGPoint(x: 4.6, y: 13.6), CGPoint(x: 7.2, y: 19.6),
                              CGPoint(x: 9.6, y: 18.6), CGPoint(x: 7, y: 12.8), CGPoint(x: 12, y: 12.8)]
     ctx.addLines(between: fleche)
     ctx.closePath()
     ctx.setFillColor(couleur(0x000000))
     ctx.setStrokeColor(couleur(0xFFFFFF))
-    ctx.setLineWidth(1.4)
+    ctx.setLineWidth(1.5)
     ctx.setLineJoin(.round)
     ctx.drawPath(using: .fillStroke)
     ctx.restoreGState()
