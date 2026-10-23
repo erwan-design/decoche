@@ -32,7 +32,8 @@ import SpriteKit
 ///   multicolore (3 lancers, comme un frisbee : d'où que tu la lances, elle va le chercher ; s'il la prend, il rame),
 ///   et le bonus ++, plus rare : le curseur bazooka (2 roquettes,
 ///   5 coups chacune, casse tout autour) ; ou un curseur de plus (jusqu'à 5), ou un membre de rechange.
-/// - Perdu : il te met à la corbeille (la tête Finder file dans la Corbeille du Dock). Gagné : « Encoche libérée ».
+/// - Perdu : il te met à la corbeille (la Corbeille du Dock se soulève, la tête Finder plonge dedans, elle tremble et
+///   se remplit, avec le son du Mac). Gagné : il tombe de l'encoche, s'écrase sur le Dock et éclate en recrachant tes apps.
 final class SceneJeu: SKScene {
     enum Phase { case accueil, montage, eveil, combat, gagne, perdu }
     private enum Etat { case cache, sort, dehors, rentre }
@@ -145,6 +146,16 @@ final class SceneJeu: SKScene {
     private let rayon = SKShapeNode()
     private var icones: [SKTexture] = []
     private var versCorbeille: (SKSpriteNode, CGPoint)?
+    // la fin perdue : la Corbeille du Dock, ses textures vide et pleine, les boules de papier
+    private let corbeille = SKSpriteNode()
+    private let texCorbeille = SceneJeu.icone(NSImage.trashEmptyName)
+    private let texCorbeillePleine = SceneJeu.icone(NSImage.trashFullName)
+    private var papiers: [(SKShapeNode, CGVector, Double)] = []
+    // la fin gagnée : son corps qui tombe de l'encoche
+    private var chute: SKShapeNode?
+    private var chuteV: CGFloat = 0
+    private var chuteRebonds = 0
+    private var chuteFin: Double?
 
     private enum Genre { case cloche, pluie }
     private final class Projectile {
@@ -329,6 +340,16 @@ final class SceneJeu: SKScene {
         while t < secondes { avancer(1 / 60); t += 1 / 60 }
     }
 
+    /// Pour la capture : jusqu'à la fin de la partie, puis encore `apres` secondes (pour voir l'animation de fin).
+    func simulerFin(apres: Double) {
+        var t = 0.0
+        while phase != .gagne && phase != .perdu && t < 600 { avancer(1 / 60); t += 1 / 60 }
+        simuler(apres)
+    }
+
+    /// Pour la capture : un robot qui ne fait rien (pour voir la défaite).
+    var robotPassif = false
+
     func avancer(_ dt: Double) {
         temps += dt
         phaseDepuis += dt
@@ -359,15 +380,14 @@ final class SceneJeu: SKScene {
             monstre(dt)
             bonusDuDock(dt)
         case .gagne:
-            sortie = max(0, sortie - CGFloat(dt / 1.4))
-            guet = max(0, guet - CGFloat(dt))
+            chuteAvance(dt)
             piloter(dt)
             signalerFin()
         case .perdu:
             // il reste dehors, content de lui
             sortie = min(1, sortie + CGFloat(dt / 0.5))
             ouverture += (0.35 - ouverture) * CGFloat(min(1, dt * 6))
-            corbeilleAvance()
+            corbeilleAvance(dt)
             signalerFin()
         }
         curseursVolent(dt)
@@ -379,6 +399,15 @@ final class SceneJeu: SKScene {
             n.alpha = CGFloat(max(0, 1 - t2 / 0.3))
             if t2 > 0.3 { n.removeFromParent(); return nil }
             return (n, t2)
+        }
+        papiers = papiers.compactMap { (n, v, t) in
+            var v = v
+            let t2 = t + dt
+            v.dy -= g * CGFloat(dt)
+            n.position = CGPoint(x: n.position.x + v.dx * CGFloat(dt), y: max(sol + 4 * ks, n.position.y + v.dy * CGFloat(dt)))
+            n.alpha = CGFloat(max(0, 1 - (t2 - 0.7) / 0.4))
+            if t2 > 1.1 { n.removeFromParent(); return nil }
+            return (n, v, t2)
         }
         dessinerMonstre()
         dessinerCurseurs()
@@ -397,7 +426,8 @@ final class SceneJeu: SKScene {
     }
 
     private func signalerFin() {
-        guard !finSignalee, phaseDepuis > 1.6 else { return }
+        // le menu vient quand l'animation de fin est jouée
+        guard !finSignalee, phaseDepuis > (phase == .gagne ? 3 : 2.7) else { return }
         finSignalee = true
         finie?()
     }
@@ -574,6 +604,7 @@ final class SceneJeu: SKScene {
     /// La démo et la capture : il esquive ce qui tombe et saute le rayon ; il va rechercher ses membres, ses curseurs
     /// quand il n'en a plus en main, les bonus ; il se place sous le monstre quand il sort, et lance.
     private func pilote() -> (CGFloat, Bool, Bool) {
+        if robotPassif { return (0, false, false) }
         let cx = bureau.encoche.midX
         var cible = cx + CGFloat(sin(temps * 0.7)) * 90
         if let b = bonus { cible = b.x }
@@ -1258,13 +1289,75 @@ final class SceneJeu: SKScene {
         bonus = nil
         for p in projectiles { p.noeud.removeFromParent(); p.ombre?.removeFromParent() }
         projectiles = []
-        // il recrache tes apps en feu d'artifice
-        for n in 0..<10 {
-            differer(Double(n) * 0.08) { [weak self] in
-                guard let self else { return }
-                let (_, _, g0, _) = self.geometrie()
-                self.lancer(.pluie, depuis: g0, v: CGVector(dx: CGFloat.random(in: -500...500) * self.ks, dy: CGFloat.random(in: 200...700) * self.ks),
-                            taille: 40 * self.ks).t = 1
+        gele = 0
+    }
+
+    /// Gagné (Erwan : « le monstre tombe du notch ») : il tremble, les yeux en croix ; il se détache de l'encoche (qui
+    /// redevient nette), tombe sur le Dock en tournant, rebondit en s'aplatissant, puis éclate en recrachant tes apps.
+    private func chuteAvance(_ dt: Double) {
+        guard let c = chute else {
+            guard phaseDepuis >= 0.6 else { blesse = 0.1; sortie = 1; return }
+            // il se détache : un corps libre, à sa place
+            let (_, bas, _, demi) = geometrie()
+            let n = bureau.encoche
+            let hb = max(30 * ks, n.minY - bas)
+            let w = demi, h = hb
+            let forme = CGMutablePath()
+            forme.move(to: CGPoint(x: -w, y: h * 0.15))
+            forme.addCurve(to: CGPoint(x: 0, y: h * 0.5), control1: CGPoint(x: -w, y: h * 0.45), control2: CGPoint(x: -w * 0.5, y: h * 0.5))
+            forme.addCurve(to: CGPoint(x: w, y: h * 0.15), control1: CGPoint(x: w * 0.5, y: h * 0.5), control2: CGPoint(x: w, y: h * 0.45))
+            forme.addCurve(to: CGPoint(x: 0, y: -h * 0.5), control1: CGPoint(x: w, y: -h * 0.36), control2: CGPoint(x: w * 0.55, y: -h * 0.5))
+            forme.addCurve(to: CGPoint(x: -w, y: h * 0.15), control1: CGPoint(x: -w * 0.55, y: -h * 0.5), control2: CGPoint(x: -w, y: -h * 0.36))
+            let corpsLibre = SKShapeNode(path: forme)
+            corpsLibre.fillColor = .black
+            corpsLibre.strokeColor = .clear
+            corpsLibre.zPosition = 10
+            for sgn: CGFloat in [-1, 1] {
+                let r = 7.5 * ks
+                let oeil = SKShapeNode(circleOfRadius: r)
+                oeil.fillColor = .white
+                oeil.strokeColor = .clear
+                oeil.position = CGPoint(x: sgn * demi * 0.4, y: h * 0.1)
+                oeil.addChild(SceneJeu.croix(r * 0.55, 2.4 * ks))
+                corpsLibre.addChild(oeil)
+            }
+            corpsLibre.position = CGPoint(x: n.midX, y: bas + hb * 0.5)
+            corpsLibre.userData = ["demi": h * 0.5]
+            addChild(corpsLibre)
+            chute = corpsLibre
+            chuteV = 0
+            sortie = 0
+            guet = 0
+            return
+        }
+        if let f = chuteFin {
+            // il a éclaté : il s'efface
+            c.alpha = CGFloat(max(0, 1 - (temps - f) / 0.3))
+            if temps - f > 0.3 { c.isHidden = true }
+            return
+        }
+        let demiH = (c.userData?["demi"] as? CGFloat) ?? 30 * ks
+        chuteV -= g * CGFloat(dt)
+        c.position.y += chuteV * CGFloat(dt)
+        c.zRotation += CGFloat(dt) * (chuteRebonds == 0 ? 0.6 : -0.35)
+        c.xScale += (1 - c.xScale) * CGFloat(min(1, dt * 9))
+        c.yScale += (1 - c.yScale) * CGFloat(min(1, dt * 9))
+        guard c.position.y - demiH <= sol, chuteV < 0 else { return }
+        c.position.y = sol + demiH
+        chuteRebonds += 1
+        if chuteRebonds == 1 {
+            // le choc : il s'aplatit et rebondit
+            chuteV = -chuteV * 0.38
+            c.xScale = 1.3
+            c.yScale = 0.65
+            eclat(CGPoint(x: c.position.x, y: sol), .white, rayon: 26 * ks, epaisseur: 3 * ks)
+        } else {
+            // il éclate, et recrache tes apps
+            chuteFin = temps
+            eclat(c.position, .white, rayon: 50 * ks, epaisseur: 4 * ks)
+            for _ in 0..<12 {
+                lancer(.pluie, depuis: c.position, v: CGVector(dx: CGFloat.random(in: -520...520) * ks, dy: CGFloat.random(in: 420...900) * ks),
+                       taille: 40 * ks).t = 1
             }
         }
     }
@@ -1274,6 +1367,8 @@ final class SceneJeu: SKScene {
     private func perdre() {
         changer(.perdu)
         fin = temps
+        bonus?.noeud.removeFromParent()
+        bonus = nil
         rayonX = nil
         rayonCharge = 0
         rayon.path = nil
@@ -1285,19 +1380,57 @@ final class SceneJeu: SKScene {
             addChild(tete)
             versCorbeille = (tete, monde)
         }
+        corbeille.texture = texCorbeille
+        corbeille.size = CGSize(width: pasDock / 1.12, height: pasDock / 1.12)
+        corbeille.zPosition = 31
+        corbeille.alpha = 1
+        if corbeille.parent == nil { addChild(corbeille) }
     }
 
-    private func corbeilleAvance() {
+    /// À la corbeille (Erwan : « il devrait y avoir une animation ») : la Corbeille du Dock se soulève de sa place, la
+    /// tête Finder vole en tournoyant et plonge dedans ; la Corbeille tremble et se remplit, des boules de papier
+    /// volent, le son du Mac « mettre à la corbeille » ; puis elle redescend dans le Dock.
+    private func corbeilleAvance(_ dt: Double) {
+        let T = phaseDepuis
+        let taille = pasDock / 1.12
+        let place = CGPoint(x: dockMax - pasDock * 0.5, y: max(taille * 0.5, sol * 0.5))
+        let u = CGFloat(min(1, T / 0.35))
+        let monte = 1 + 2.2 * pow(u - 1, 3) + 1.2 * pow(u - 1, 2)
+        var echelle = 1 + 0.5 * monte
+        var y = place.y + 40 * ks * monte
+        if T > 1.9 {
+            let w = CGFloat(min(1, (T - 1.9) / 0.4))
+            echelle = 1.5 - 0.5 * w
+            y = place.y + 40 * ks * (1 - w)
+            corbeille.alpha = 1 - w
+        }
+        corbeille.position = CGPoint(x: place.x, y: y)
+        corbeille.setScale(echelle)
+        corbeille.zRotation = T > 1.25 ? sin(CGFloat(T) * 40) * 0.18 * CGFloat(max(0, 1 - (T - 1.25) / 0.45)) : 0
         guard let (tete, a) = versCorbeille else { return }
-        let u = CGFloat(min(1, phaseDepuis / 1.1))
-        let b = CGPoint(x: dockMax - pasDock * 0.5, y: max(20 * ks, sol * 0.5))
-        tete.position = CGPoint(x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u + sin(u * .pi) * 300 * ks)
-        tete.zRotation = -u * 7
-        tete.setScale(1 - 0.65 * u)
-        if u >= 1 {
-            tete.isHidden = true
-            versCorbeille = nil
-            eclat(b, .white)
+        let v = CGFloat(max(0, min(1, (T - 0.2) / 1.05)))
+        let b = CGPoint(x: place.x, y: y + taille * echelle * 0.25)
+        tete.position = CGPoint(x: a.x + (b.x - a.x) * v, y: a.y + (b.y - a.y) * v + sin(v * .pi) * 300 * ks)
+        tete.zRotation = -v * 7
+        tete.setScale(1 - 0.7 * v)
+        guard v >= 1 else { return }
+        tete.isHidden = true
+        versCorbeille = nil
+        corbeille.texture = texCorbeillePleine
+        eclat(b, .white, rayon: 20 * ks, epaisseur: 3 * ks)
+        for _ in 0..<8 {
+            let n = SKShapeNode(circleOfRadius: CGFloat.random(in: 4...7) * ks)
+            n.fillColor = NSColor(white: 0.97, alpha: 1)
+            n.strokeColor = NSColor(white: 0.65, alpha: 1)
+            n.lineWidth = 1
+            n.position = b
+            n.zPosition = 33
+            addChild(n)
+            papiers.append((n, CGVector(dx: CGFloat.random(in: -260...260) * ks, dy: CGFloat.random(in: 320...640) * ks), 0))
+        }
+        if !robot {
+            NSSound(contentsOfFile: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/finder/move to trash.aif",
+                    byReference: true)?.play()
         }
     }
 
@@ -1360,18 +1493,28 @@ final class SceneJeu: SKScene {
         let yOeil = dehors ? n.minY - hb * 0.4 : n.minY - hb * 0.5
         let ecart = dehors ? demi * 0.4 : n.width * 0.2
         let charge = rayonCharge > 0 || rayonX != nil
-        let visibles = (phase == .eveil || phase == .combat || phase == .perdu) && hb > 2 * rayonOeil
+        let visibles = (phase == .eveil || phase == .combat || phase == .perdu || (phase == .gagne && chute == nil)) && hb > 2 * rayonOeil
+        let plisse: CGFloat = phase == .perdu ? 0.35 : 1
         for (s, (o, p)) in zip([-1.0, 1.0], zip(yeux, pupilles)) {
             let c = CGPoint(x: n.midX + CGFloat(s) * ecart, y: yOeil)
-            o.path = CGPath(ellipseIn: CGRect(x: -rayonOeil, y: -rayonOeil, width: 2 * rayonOeil, height: 2 * rayonOeil), transform: nil)
+            o.path = CGPath(ellipseIn: CGRect(x: -rayonOeil, y: -rayonOeil * plisse, width: 2 * rayonOeil, height: 2 * rayonOeil * plisse), transform: nil)
             o.position = c
             o.fillColor = charge ? rouge : .white
             o.isHidden = !visibles
             let vers = CGPoint(x: hx - c.x, y: hy - c.y)
             let l = max(1, hypot(vers.x, vers.y))
-            p.path = CGPath(ellipseIn: CGRect(x: -rayonOeil * 0.45, y: -rayonOeil * 0.45, width: rayonOeil * 0.9, height: rayonOeil * 0.9), transform: nil)
-            p.position = CGPoint(x: c.x + vers.x / l * rayonOeil * 0.45, y: c.y + vers.y / l * rayonOeil * 0.45)
-            p.isHidden = o.isHidden || phase == .gagne
+            if phase == .gagne {
+                // vaincu : les yeux en croix
+                p.path = SceneJeu.croixChemin(rayonOeil * 0.55)
+                p.fillColor = .clear
+                p.strokeColor = .black
+                p.lineWidth = 2.4 * ks
+                p.position = c
+            } else {
+                p.path = CGPath(ellipseIn: CGRect(x: -rayonOeil * 0.45, y: -rayonOeil * 0.45, width: rayonOeil * 0.9, height: rayonOeil * 0.9), transform: nil)
+                p.position = CGPoint(x: c.x + vers.x / l * rayonOeil * 0.45, y: c.y + vers.y / l * rayonOeil * 0.45)
+            }
+            p.isHidden = o.isHidden || phase == .perdu
         }
         // il rame : la roue multicolore tourne à côté de sa tête
         roueTete.isHidden = gele <= 0
@@ -1391,6 +1534,28 @@ final class SceneJeu: SKScene {
     }
 
     // MARK: Les dessins des curseurs
+
+    /// Une icône du système (la Corbeille vide ou pleine), en texture.
+    private static func icone(_ nom: NSImage.Name) -> SKTexture {
+        let image = NSImage(named: nom) ?? NSImage(size: NSSize(width: 64, height: 64))
+        return SKTexture(cgImage: Heros.image(image, 128))
+    }
+
+    static func croixChemin(_ r: CGFloat) -> CGPath {
+        let p = CGMutablePath()
+        p.move(to: CGPoint(x: -r, y: -r)); p.addLine(to: CGPoint(x: r, y: r))
+        p.move(to: CGPoint(x: -r, y: r)); p.addLine(to: CGPoint(x: r, y: -r))
+        return p
+    }
+
+    /// Une croix noire (les yeux du monstre vaincu).
+    static func croix(_ r: CGFloat, _ epaisseur: CGFloat) -> SKShapeNode {
+        let n = SKShapeNode(path: croixChemin(r))
+        n.strokeColor = .black
+        n.lineWidth = epaisseur
+        n.lineCap = .round
+        return n
+    }
 
     /// L'angle où pointe le curseur dessiné (vers le haut, un peu à gauche).
     private static let angleCurseur = atan2(CGFloat(11), CGFloat(-5))

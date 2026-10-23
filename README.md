@@ -71,8 +71,12 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   - **+1** : un curseur de plus (jusqu'à 5). Et le **membre de rechange**, s'il t'en manque un.
 
   Le même boost ramassé deux fois dure plus longtemps.
-- **Perdu : « À la corbeille »** (Erwan : la fin, ce n'est pas « avalé ») : la tête Finder file dans la Corbeille
-  du Dock. **Gagné : « Encoche libérée »**, il recrache tes apps en feu d'artifice.
+- **Perdu : « À la corbeille »** (Erwan : la fin, ce n'est pas « avalé » ; puis « il devrait y avoir une
+  animation ») : la Corbeille du Dock se soulève, la tête Finder vole en tournoyant et plonge dedans, la Corbeille
+  tremble et se remplit, des boules de papier volent, avec le son du Mac « mettre à la corbeille » ; le monstre plisse
+  les yeux, content de lui. **Gagné : « Encoche libérée »** (« le monstre tombe du notch ») : les yeux en croix, il se
+  détache de l'encoche (qui redevient nette), tombe sur le Dock, rebondit en s'aplatissant et éclate en recrachant tes
+  apps. Pour les voir sans jouer : `--capture f.png --fin 1.3` (`--passif` pour la défaite).
 
 ## Comment ça tient sur le vrai bureau
 

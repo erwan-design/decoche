@@ -17,6 +17,7 @@ import SpriteKit
 ///   GulpBureau                                    jouer (← → ↑ ou Q D Z, espace pour lancer un curseur ; échap : le menu)
 ///   GulpBureau --capture f.png [--secondes 30]    une image de la partie jouée par le robot, sans rien afficher
 ///              [--menu]                           … avec le menu d'échap par-dessus
+///              [--fin 1.2] [--passif]             … 1,2 s après la fin de la partie (passif : le robot ne fait rien)
 final class FenetreBureau: NSWindow {
     override var canBecomeKey: Bool { true }
 }
@@ -271,7 +272,13 @@ final class Appli: NSObject, NSApplicationDelegate {
         f.contentView = v
         v.presentScene(scene)
         v.isPaused = true
-        scene.simuler(secondes)
+        let args = CommandLine.arguments
+        scene.robotPassif = args.contains("--passif")
+        if let i = args.firstIndex(of: "--fin"), i + 1 < args.count, let x = Double(args[i + 1]) {
+            scene.simulerFin(apres: x)
+        } else {
+            scene.simuler(secondes)
+        }
         print(scene.resume)
         guard let b = v.texture(from: scene)?.cgImage() else {
             print("capture impossible"); return
