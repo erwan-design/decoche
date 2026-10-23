@@ -1,78 +1,105 @@
 import AppKit
 import SpriteKit
 
-/// « Grimpe à l'encoche » (23/10, choix d'Erwan après « trop copié sur Space Invaders »).
+/// GULP · Bureau (23/10, brief d'Erwan : « un jeu simple et ludique qui utilise l'environnement macOS ; derrière
+/// l'encoche, un monstre qui a fusionné avec elle ; son but : nous empêcher de le détruire, il se défend ; nous, le
+/// détruire ; les flèches et espace ; le personnage se construit avec la tête de l'app Finder »).
 ///
-/// L'encoche fuit : elle laisse tomber des gouttes de noir qui brûlent ton fond d'écran. Bouchon, un petit bouchon de
-/// liège à pattes, part du Dock pour aller la boucher. Il marche tout seul (façon Lemmings) : il saute sur ce qu'il
-/// peut atteindre, fait demi-tour devant un mur ou un vide trop grand. Le terrain, ce sont TES fenêtres : tu les
-/// déplaces à la souris pour lui bâtir un chemin ; s'il est debout sur une fenêtre, tu l'emportes avec (trop brusque,
-/// il tombe). Tes fenêtres sont aussi tes parapluies : une goutte sur Bouchon le fait chuter, une goutte sur le bureau
-/// nu brûle le fond. Bouchon dans l'encoche : la fuite s'arrête, il ressort d'un « pop », la manche suivante fuit plus
-/// fort. La moitié du fond brûlée : elle aspire le reste. L'encoche ne grossit jamais (Erwan).
+/// Game design (choix de lead) :
+/// - Par le bas : ton héros marche sur ton vrai Dock (← →), saute (↑), tire vers le haut (espace).
+/// - Ton héros est fait de ton Mac : la tête Finder, le corps tiré de ton Dock (Heros.swift). Au lancement, les
+///   icônes sortent du Dock et s'assemblent.
+/// - Tes vies se voient sur lui : chaque coup lui fait perdre un membre ; sans membres, le coup suivant emporte la tête.
+/// - Le monstre fait corps avec l'encoche (sa taille ne change jamais). Il se défend : il sort pour attaquer puis se
+///   cache dans l'encoche (invulnérable : on voit ses yeux guetter) ; trop touché, il se cache plus tôt.
+/// - Il te lance TES apps (les icônes de ton Dock) qui rebondissent ; une pluie d'icônes ; puis, furieux, le rayon de
+///   ses yeux qui balaie le Dock (à sauter). Tes tirs font éclater ses projectiles.
+/// - Trois colères (selon sa vie) ; un combat d'environ deux minutes.
 final class SceneJeu: SKScene {
-    enum Phase { case arrivee, route, bouche, perdu }
+    enum Phase { case montage, eveil, combat, gagne, perdu }
+    private enum Etat { case cache, sort, dehors, rentre }
 
     let bureau: Bureau
     let papier: ScenePapier
     var touches: Set<UInt16> = []
-    /// Capture : des fenêtres inventées à la place des vraies (un escalier jusqu'à l'encoche).
-    var fenetresFictives: [Fenetre]?
-    var enPause = false
-    /// Le panneau d'infos (score, record) : il est dans une fenêtre à part, cliquable.
-    var surInfos: ((String) -> Void)?
-    private(set) var phase = Phase.arrivee
+    var robot = false
+    var enPause = false { didSet { pauseLabel.isHidden = !enPause } }
+    private(set) var phase = Phase.montage
     private var temps: Double = 0
+    private var phaseDepuis: Double = 0
     private var dernier: TimeInterval = 0
     private let k: CGFloat
     private let ks: CGFloat
 
-    // MARK: Le terrain
-    private var fenetres: [Fenetre] = []
-    private var avantLecture: Double = 0
-    private static let sol = -1
-
-    // MARK: Bouchon
-    private let perso = SKSpriteNode()
-    private let textures: [SKTexture]
-    private let taillePerso: CGSize
-    /// Ses pieds (milieu bas).
-    private var p = CGPoint.zero
-    private var v = CGVector.zero
-    private var sens: CGFloat = 1
-    private var auSol = false
-    private var support: Int?
-    private var etourdi: Double = 0
-    private var marche: Double = 0
-    private var depart = 0
-
-    // MARK: L'encoche
-    private let encoche = SKShapeNode()
-    private let liege = SKShapeNode()
-    private var apparition: CGFloat
-    private var bouchee: Double = 0
-    private var manche = 1
-    private var bouchons = 0
-    private var record = UserDefaults.standard.integer(forKey: "record-bouchons")
-    private final class Goutte {
-        let noeud: SKShapeNode
-        var vy: CGFloat
-        init(_ n: SKShapeNode, _ vy: CGFloat) { noeud = n; self.vy = vy }
+    // MARK: Le héros
+    private let heros: Heros
+    private var hx: CGFloat = 0
+    private var hy: CGFloat = 0
+    private var hvx: CGFloat = 0
+    private var hvy: CGFloat = 0
+    private var auSol = true
+    private var marche: CGFloat = 0
+    private var intouchable: Double = 0
+    private var rechargement: Double = 0
+    private var tirs: [SKShapeNode] = []
+    private var departs: [Heros.Partie: CGPoint] = [:]
+    private final class Tombe {
+        let noeud: SKSpriteNode
+        var v: CGVector
+        var spin: CGFloat
+        var t: Double = 0
+        init(_ n: SKSpriteNode, _ v: CGVector, _ s: CGFloat) { noeud = n; self.v = v; spin = s }
     }
-    private var gouttes: [Goutte] = []
-    private var avantGoutte: Double = 2
+    private var tombes: [Tombe] = []
+
+    // MARK: Le monstre
+    private let corps = SKShapeNode()
+    private let yeux = [SKShapeNode(), SKShapeNode()]
+    private let pupilles = [SKShapeNode(), SKShapeNode()]
+    private let gueule = SKShapeNode()
+    private let barreFond = SKShapeNode()
+    private let barrePV = SKShapeNode()
+    private var etat = Etat.cache
+    private var etatDepuis: Double = 0
+    private var dureeEtat: Double = 1.5
+    private var sortie: CGFloat = 0
+    private var apparition: CGFloat
+    private static let pvMax: Double = 260
+    private var pv = SceneJeu.pvMax
+    private var blesse: Double = 0
+    private var coupsCetteSortie = 0
+    private var avantAttaque: Double = 0.4
+    private var ouverture: CGFloat = 0
+    private var colere: Int { pv > SceneJeu.pvMax * 0.66 ? 1 : (pv > SceneJeu.pvMax * 0.33 ? 2 : 3) }
+    private var colereAvant = 1
+    /// Le rayon des yeux : sa charge (yeux rouges), puis le point d'impact qui balaie le Dock.
+    private var rayonCharge: Double = 0
+    private var rayonX: CGFloat?
+    private var rayonSens: CGFloat = 1
+    private let rayon = SKShapeNode()
+    private var icones: [SKTexture] = []
+
+    private final class Projectile {
+        let noeud: SKSpriteNode
+        var v: CGVector
+        let rayon: CGFloat
+        var rebonds = 0
+        var t: Double = 0
+        let spin: CGFloat
+        init(_ n: SKSpriteNode, _ v: CGVector, _ r: CGFloat, _ s: CGFloat) { noeud = n; self.v = v; rayon = r; spin = s }
+    }
+    private var projectiles: [Projectile] = []
     private var eclats: [(SKShapeNode, Double)] = []
-    private var aspiration: CGFloat = 0
-    private var aspires: [(SKSpriteNode, CGPoint, Double)] = []
+    private var differes: [(Double, () -> Void)] = []
 
     // MARK: Ce qu'on lit
     private let titre = SKLabelNode()
     private let sousTitre = SKLabelNode()
     private let aide = SKLabelNode()
-    private let annonce = SKLabelNode()
-    private var annonceJusqua: Double = 0
+    private let pauseLabel = SKLabelNode()
 
     private let rouge = NSColor(srgbRed: 1, green: 0.30, blue: 0.24, alpha: 1)
+    private let cyan = NSColor(srgbRed: 0.35, green: 0.95, blue: 1, alpha: 1)
 
     init(bureau: Bureau, papier: ScenePapier) {
         self.bureau = bureau
@@ -80,61 +107,62 @@ final class SceneJeu: SKScene {
         apparition = bureau.vraie ? 1 : 0
         k = max(1, min(2.2, bureau.taille.width / 1600))
         ks = min(1.5, k)
-        let pixel = 3.4 * min(1.5, k)
-        textures = SceneJeu.motifs.map { SceneJeu.texture($0, pixel: pixel) }
-        taillePerso = CGSize(width: 10 * pixel, height: 11 * pixel)
+        heros = Heros(echelle: ks * 1.3)
         super.init(size: bureau.taille)
         backgroundColor = .clear
         scaleMode = .resizeFill
+        icones = Heros.iconesDuDock().map { SKTexture(cgImage: Heros.image($0.1, 96)) }
         construire()
-        placerAuDepart()
+        commencer()
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
-    private var plancher: CGFloat { bureau.hautDock > 8 ? bureau.hautDock : 0 }
-    private var g: CGFloat { 2100 * ks }
-    private var vitesse: CGFloat { 72 * ks }
-    private var hauteurSaut: CGFloat { 150 * ks }
-    private var marcheMax: CGFloat { 10 * ks }
+    private var sol: CGFloat { bureau.hautDock > 8 ? bureau.hautDock : 0 }
+    private var g: CGFloat { 2600 * ks }
 
     // MARK: Construction
 
     private func construire() {
-        encoche.fillColor = .black
-        encoche.strokeColor = .clear
-        encoche.zPosition = 11
-        addChild(encoche)
-        // Bouchon planté dans l'encoche : son bout de liège dépasse dessous
-        liege.fillColor = NSColor(srgbRed: 0.79, green: 0.57, blue: 0.37, alpha: 1)
-        liege.strokeColor = .black
-        liege.lineWidth = 2
-        liege.zPosition = 12
-        liege.isHidden = true
-        addChild(liege)
-        perso.size = taillePerso
-        perso.anchorPoint = CGPoint(x: 0.5, y: 0)
-        perso.texture = textures[0]
-        perso.zPosition = 30
-        addChild(perso)
+        corps.fillColor = .black
+        corps.strokeColor = .clear
+        corps.zPosition = 10
+        addChild(corps)
+        for (o, p) in zip(yeux, pupilles) {
+            o.fillColor = .white; o.strokeColor = .clear; o.zPosition = 11
+            p.fillColor = .black; p.strokeColor = .clear; p.zPosition = 12
+            addChild(o); addChild(p)
+        }
+        gueule.fillColor = rouge
+        gueule.strokeColor = .clear
+        gueule.zPosition = 11
+        addChild(gueule)
+        rayon.strokeColor = rouge
+        rayon.lineWidth = 5
+        rayon.glowWidth = 6
+        rayon.zPosition = 24
+        addChild(rayon)
+        barreFond.fillColor = NSColor.black.withAlphaComponent(0.4)
+        barreFond.strokeColor = NSColor.white.withAlphaComponent(0.6)
+        barreFond.zPosition = 20
+        barrePV.fillColor = rouge
+        barrePV.strokeColor = .clear
+        barrePV.zPosition = 21
+        addChild(barreFond); addChild(barrePV)
+        heros.racine.zPosition = 30
+        addChild(heros.racine)
         etiquette(titre, 64, .black)
         titre.position = CGPoint(x: size.width / 2, y: size.height * 0.55)
         etiquette(sousTitre, 18, .medium)
         sousTitre.position = CGPoint(x: size.width / 2, y: size.height * 0.55 - 40)
-        etiquette(aide, 20, .bold)
-        aide.position = CGPoint(x: size.width / 2, y: size.height * 0.5)
-        // sur une pastille sombre : lisible par-dessus n'importe quelle fenêtre
-        let pastille = SKShapeNode(rect: CGRect(x: -330, y: -22, width: 660, height: 44), cornerRadius: 22)
-        pastille.fillColor = NSColor.black.withAlphaComponent(0.62)
-        pastille.strokeColor = .clear
-        pastille.zPosition = -2
-        aide.addChild(pastille)
-        aide.text = "Déplace tes fenêtres : bâtis-lui un chemin jusqu’à l’encoche"
-        etiquette(annonce, 16, .bold)
-        for l in [titre, sousTitre, aide, annonce] { addChild(l) }
-        titre.isHidden = true
-        sousTitre.isHidden = true
-        annonce.isHidden = true
+        etiquette(aide, 18, .bold)
+        aide.text = "← →  bouger     ↑  sauter     espace  tirer"
+        aide.position = CGPoint(x: size.width / 2, y: sol + heros.hauteur + 60 * ks)
+        etiquette(pauseLabel, 15, .semibold)
+        pauseLabel.text = "Pause · reviens sur GULP pour reprendre"
+        pauseLabel.position = CGPoint(x: size.width / 2, y: size.height * 0.45)
+        pauseLabel.isHidden = true
+        for l in [titre, sousTitre, aide, pauseLabel] { addChild(l) }
     }
 
     private func etiquette(_ l: SKLabelNode, _ taille: CGFloat, _ graisse: NSFont.Weight) {
@@ -160,24 +188,22 @@ final class SceneJeu: SKScene {
         (l.childNode(withName: "ombre") as? SKLabelNode)?.text = texte
     }
 
-    private func annoncer(_ t: String, pendant d: Double = 2.4) {
-        ecrire(annonce, t)
-        annonce.isHidden = false
-        annonceJusqua = temps + d
-    }
-
-    /// Il part du Dock, d'un bord puis de l'autre à chaque manche.
-    private func placerAuDepart() {
-        depart += 1
-        let gauche = depart % 2 == 1
-        p = CGPoint(x: gauche ? 60 * ks : size.width - 60 * ks, y: plancher)
-        sens = gauche ? 1 : -1
-        v = .zero
-        auSol = true
-        support = SceneJeu.sol
-        etourdi = 0
-        perso.isHidden = false
-        perso.alpha = 1
+    /// Le héros sort du Dock en pièces : chaque icône part de sa place dans le Dock (à peu près) vers son corps.
+    private func commencer() {
+        hx = size.width / 2
+        hy = sol
+        heros.racine.position = CGPoint(x: hx, y: hy)
+        let reglages = UserDefaults(suiteName: "com.apple.dock")
+        let tuile = CGFloat(reglages?.double(forKey: "tilesize") ?? 0) > 0 ? CGFloat(reglages!.double(forKey: "tilesize")) : 56
+        let n = CGFloat(Heros.iconesDuDock().count + 4)
+        let pas = tuile * 1.12
+        let gauche = size.width / 2 - (n - 1) / 2 * pas
+        for p in Heros.Partie.allCases {
+            let rang = p == .tete ? 0 : CGFloat(p.rawValue)
+            departs[p] = CGPoint(x: gauche + rang * pas - hx, y: max(8, sol * 0.5) - hy)
+            heros.morceaux[p]?.position = departs[p]!
+            heros.morceaux[p]?.alpha = 0
+        }
     }
 
     // MARK: La boucle
@@ -195,262 +221,461 @@ final class SceneJeu: SKScene {
 
     func avancer(_ dt: Double) {
         temps += dt
-        lireTerrain(dt)
-        switch phase {
-        case .arrivee:
-            apparition = min(1, apparition + CGFloat(dt / 0.7))
-            if apparition >= 1 { phase = .route }
-        case .route:
-            deplacer(dt)
-            fuir(dt)
-            if papier.reste < 0.5 { perdre() }
-        case .bouche:
-            bouchee -= dt
-            if bouchee <= 0 { deboucher() }
-        case .perdu:
-            aspirer(dt)
+        phaseDepuis += dt
+        blesse = max(0, blesse - dt)
+        intouchable = max(0, intouchable - dt)
+        differes = differes.compactMap { (t, f) in
+            let t2 = t - dt
+            if t2 <= 0 { f(); return nil }
+            return (t2, f)
         }
-        gouttesTombent(dt)
+        switch phase {
+        case .montage:
+            monter()
+            if !bureau.vraie { apparition = min(1, apparition + CGFloat(dt / 0.6)) }
+            if phaseDepuis > 2.1 { changer(.eveil) }
+        case .eveil:
+            heros.poser(marche: 0, enLAir: false)
+            // il ouvre les yeux dans l'encoche, puis il sort
+            if phaseDepuis > 0.9 { sortie = min(1, sortie + CGFloat(dt / 0.6)) }
+            if phaseDepuis > 1.7 { changer(.combat); etat = .dehors; etatDepuis = 0; dureeEtat = 2.6 }
+        case .combat:
+            piloter(dt)
+            monstre(dt)
+        case .gagne:
+            sortie = max(0, sortie - CGFloat(dt / 1.4))
+            piloter(dt)
+        case .perdu:
+            sortie = min(1, sortie + CGFloat(dt / 0.5))
+            ouverture += (1 - ouverture) * CGFloat(min(1, dt * 6))
+        }
+        tirer(dt)
+        projectilesVolent(dt)
+        membresTombent(dt)
         eclats = eclats.compactMap { (n, t) in
             let t2 = t + dt
-            n.setScale(1 + CGFloat(t2) * 5)
+            n.setScale(1 + CGFloat(t2) * 6)
             n.alpha = CGFloat(max(0, 1 - t2 / 0.3))
             if t2 > 0.3 { n.removeFromParent(); return nil }
             return (n, t2)
         }
-        dessiner()
-        if temps > annonceJusqua { annonce.isHidden = true }
-        surInfos?("Bouchons \(bouchons) · record \(max(record, bouchons)) · bureau \(Int((papier.reste * 100).rounded())) %")
+        dessinerMonstre()
+        aide.alpha = phase == .combat ? CGFloat(max(0, min(1, (7 - phaseDepuis) / 1.5))) : 0
     }
 
-    // MARK: Le terrain : tes fenêtres
+    private func changer(_ p: Phase) { phase = p; phaseDepuis = 0 }
+    private func differer(_ t: Double, _ f: @escaping () -> Void) { differes.append((t, f)) }
 
-    private func lireTerrain(_ dt: Double) {
-        avantLecture -= dt
-        guard avantLecture <= 0 else { return }
-        let ecart = max(dt, 1 / 30 - avantLecture)
-        avantLecture = 1 / 30
-        let nouvelles = fenetresFictives ?? Fenetres.lire(bureau.ecran)
-        // debout sur une fenêtre qu'on déplace : il est emporté (trop vite, il perd l'équilibre)
-        if auSol, let s = support, s != SceneJeu.sol {
-            if let avant = fenetres.first(where: { $0.id == s }), let apres = nouvelles.first(where: { $0.id == s }) {
-                let d = CGVector(dx: apres.cadre.minX - avant.cadre.minX, dy: apres.cadre.maxY - avant.cadre.maxY)
-                if d.dx != 0 || d.dy != 0 {
-                    let vitesseFenetre = hypot(d.dx, d.dy) / CGFloat(ecart)
-                    if vitesseFenetre > 1700 * ks {
-                        auSol = false
-                        support = nil
-                        v = CGVector(dx: d.dx / CGFloat(ecart) * 0.35, dy: max(0, d.dy / CGFloat(ecart) * 0.35))
-                        annoncer("Trop vite ! Il a perdu l’équilibre")
-                    } else {
-                        p.x += d.dx
-                        p.y += d.dy
-                    }
-                }
-            } else {
-                // sa fenêtre a disparu (fermée, réduite) : il tombe
-                auSol = false
-                support = nil
+    // MARK: Le montage du héros
+
+    private func monter() {
+        let ordre: [Heros.Partie] = [.tete, .torse, .brasG, .brasD, .jambeG, .jambeD]
+        for (i, p) in ordre.enumerated() {
+            guard let n = heros.morceaux[p], let a = departs[p] else { continue }
+            let debut = 0.15 + Double(i) * 0.2
+            let u = max(0, min(1, (phaseDepuis - debut) / 0.55))
+            let (b, angle) = heros.place(p, marche: 0, enLAir: false)
+            // il jaillit du Dock en cloche et se pose avec un petit rebond
+            let e = CGFloat(1 - pow(1 - u, 3))
+            let cloche = sin(CGFloat(u) * .pi) * 120 * ks
+            n.position = CGPoint(x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e + cloche)
+            let rebond = u >= 1 ? 1 : 0.4 + 0.6 * e + 0.15 * sin(CGFloat(u) * .pi * 1.5)
+            n.setScale(rebond)
+            n.alpha = u > 0 ? 1 : 0
+            n.zRotation = angle + CGFloat(1 - u) * (i % 2 == 0 ? 4 : -4)
+        }
+    }
+
+    // MARK: Le héros : bouger, sauter, tirer
+
+    private func piloter(_ dt: Double) {
+        var voulu: CGFloat = 0
+        var saute = touches.contains(126)
+        var tire = touches.contains(49)
+        if robot { (voulu, saute, tire) = pilote() }
+        else {
+            if touches.contains(123) { voulu -= 1 }
+            if touches.contains(124) { voulu += 1 }
+        }
+        hvx += (voulu * 560 * ks - hvx) * CGFloat(min(1, dt * 12))
+        hx = max(30 * ks, min(size.width - 30 * ks, hx + hvx * CGFloat(dt)))
+        if auSol, saute, phase == .combat { hvy = 1000 * ks; auSol = false }
+        if !auSol {
+            hvy -= g * CGFloat(dt)
+            hy += hvy * CGFloat(dt)
+            if hy <= sol { hy = sol; hvy = 0; auSol = true }
+        }
+        if auSol, abs(hvx) > 40 { marche += CGFloat(dt) * 14 * (hvx > 0 ? 1 : -1) }
+        heros.racine.position = CGPoint(x: hx, y: hy)
+        heros.racine.xScale = hvx < -30 ? -1 : (hvx > 30 ? 1 : heros.racine.xScale)
+        heros.poser(marche: marche, enLAir: !auSol)
+        heros.racine.alpha = intouchable > 0 ? (Int(temps * 16) % 2 == 0 ? 0.3 : 1) : 1
+        rechargement -= dt
+        if tire, rechargement <= 0, tirs.count < 4, phase == .combat {
+            rechargement = 0.15
+            let l = SKShapeNode(rect: CGRect(x: -2, y: 0, width: 4, height: 26 * ks), cornerRadius: 2)
+            l.fillColor = cyan
+            l.strokeColor = cyan.withAlphaComponent(0.4)
+            l.glowWidth = 3
+            l.position = CGPoint(x: hx, y: hy + heros.sommet)
+            l.zPosition = 28
+            addChild(l)
+            tirs.append(l)
+        }
+    }
+
+    /// La démo et la capture : il se place sous le monstre quand il est dehors, fuit ce qui tombe sur lui, saute le rayon.
+    private func pilote() -> (CGFloat, Bool, Bool) {
+        var cible = bureau.encoche.midX + CGFloat(sin(temps * 0.7)) * 120
+        var fuite: CGFloat = 0
+        for p in projectiles where p.v.dy < 0 || p.noeud.position.y < sol + 200 {
+            let t = max(0.05, (p.noeud.position.y - sol) / max(60, -p.v.dy))
+            let ou = p.noeud.position.x + p.v.dx * t
+            let dx = hx - ou
+            if t < 1.0, abs(dx) < 110 * ks { fuite += (dx >= 0 ? 1 : -1) }
+        }
+        if fuite != 0 { cible = hx + fuite * 300 }
+        var saute = false
+        if let rx = rayonX, abs(rx - hx) < 220 * ks, (rx - hx) * rayonSens < 0 { saute = true }
+        return (max(-1, min(1, (cible - hx) / 60)), saute, true)
+    }
+
+    private func tirer(_ dt: Double) {
+        let (_, bas, _, demi) = geometrie()
+        let cx = bureau.encoche.midX
+        tirs.removeAll { l in
+            l.position.y += CGFloat(dt) * 1900
+            let pointe = CGPoint(x: l.position.x, y: l.position.y + 26 * ks)
+            // une icône lancée : elle éclate
+            if let p = projectiles.first(where: { hypot($0.noeud.position.x - pointe.x, $0.noeud.position.y - pointe.y) < $0.rayon + 6 }) {
+                eclat(p.noeud.position, .white)
+                p.t = 99
+                l.removeFromParent(); return true
             }
-        }
-        fenetres = nouvelles
-    }
-
-    /// Le haut d'une fenêtre se voit-il en ce point (pas caché par une fenêtre devant) ?
-    private func visible(_ x: CGFloat, _ y: CGFloat, indice: Int) -> Bool {
-        for j in 0..<indice where fenetres[j].cadre.insetBy(dx: -1, dy: -1).contains(CGPoint(x: x, y: y + 2)) { return false }
-        return true
-    }
-
-    /// La surface la plus haute sous ce point, à au plus `tolerance` au-dessus des pieds : (hauteur, support).
-    private func surface(sous x: CGFloat, _ y: CGFloat, tolerance: CGFloat) -> (CGFloat, Int)? {
-        var meilleure: (CGFloat, Int)?
-        if plancher <= y + tolerance { meilleure = (plancher, SceneJeu.sol) }
-        for (i, f) in fenetres.enumerated() {
-            let haut = f.cadre.maxY
-            guard x >= f.cadre.minX, x <= f.cadre.maxX, haut <= y + tolerance, visible(x, haut, indice: i) else { continue }
-            if meilleure == nil || haut > meilleure!.0 { meilleure = (haut, f.id) }
-        }
-        return meilleure
-    }
-
-    /// Une fenêtre pleine devant lui, à hauteur de corps : (son haut, son identifiant).
-    private func obstacle(_ x: CGFloat, _ y: CGFloat) -> (CGFloat, Int)? {
-        let corps = CGRect(x: x - 1, y: y + 3, width: 2, height: taillePerso.height - 6)
-        var res: (CGFloat, Int)?
-        for f in fenetres where f.cadre.intersects(corps) {
-            if res == nil || f.cadre.maxY > res!.0 { res = (f.cadre.maxY, f.id) }
-        }
-        return res
-    }
-
-    // MARK: Bouchon marche
-
-    private func deplacer(_ dt: Double) {
-        etourdi = max(0, etourdi - dt)
-        let demi = taillePerso.width / 2
-        // il arrive dans l'encoche (en marchant ou d'un saut) : bouché !
-        let e0 = bureau.encoche
-        if p.y + taillePerso.height * 0.6 >= e0.minY, abs(p.x - e0.midX) < e0.width / 2 {
-            boucher()
-            return
-        }
-        if auSol {
-            guard etourdi <= 0 else { return }
-            let devant = p.x + sens * (demi + 2)
-            // sous l'encoche et assez près : il saute dedans
-            let e = bureau.encoche
-            if abs(p.x - e.midX) < e.width / 2 - demi, e.minY - p.y < hauteurSaut, e.minY - p.y > taillePerso.height * 0.5 {
-                sauterVers(hauteur: e.minY - p.y + 10, vx: 0)
-                return
-            }
-            if let (haut, id) = obstacle(devant, p.y) {
-                let h = haut - p.y
-                if h <= marcheMax {
-                    p.y = haut
-                    support = id
-                } else if h <= hauteurSaut, obstacle(devant, haut) == nil {
-                    sauterVers(hauteur: h + 28 * ks, vx: sens * vitesse * 1.3)
-                    return
+            // le monstre dehors : touché ; caché, le tir s'écrase sur l'encoche
+            if phase == .combat, pointe.y >= bas + 4, abs(pointe.x - cx) < demi * 0.95 {
+                if sortie > 0.6 {
+                    pv -= 1
+                    blesse = 0.1
+                    coupsCetteSortie += 1
+                    eclat(pointe, rouge)
+                    if pv <= 0 { gagner() }
                 } else {
-                    sens = -sens
-                    return
+                    eclat(CGPoint(x: pointe.x, y: bureau.encoche.minY), .white)
                 }
-            } else if surface(sous: devant, p.y, tolerance: 2) == nil || (surface(sous: devant, p.y, tolerance: 2)!.0 < p.y - 2) {
-                // un bord : un saut vers une autre fenêtre ? sinon, il descend si ce n'est pas trop haut
-                if let (cx, cy) = cibleDeSaut() {
-                    let h = cy - p.y
-                    let haut = max(h, 0) + 26 * ks
-                    let vy = sqrt(2 * g * haut)
-                    let t = (vy + sqrt(max(0, vy * vy - 2 * g * h))) / g
-                    sauterVers(hauteur: haut, vx: (cx - p.x) / max(0.2, t))
-                    return
-                }
-                let dessous = surface(sous: devant + sens * 4, p.y - 1, tolerance: 0)
-                if dessous == nil || p.y - dessous!.0 > 300 * ks { sens = -sens; return }
+                l.removeFromParent(); return true
             }
-            p.x += sens * vitesse * CGFloat(dt)
-            if p.x < demi + 4 || p.x > size.width - demi - 4 { sens = -sens; p.x = max(demi + 4, min(size.width - demi - 4, p.x)) }
-            if let (haut, id) = surface(sous: p.x, p.y, tolerance: 3), abs(haut - p.y) <= 3 {
-                p.y = haut
-                support = id
-            } else {
-                auSol = false
-                support = nil
-                v = CGVector(dx: sens * vitesse, dy: 0)
-            }
-            marche += dt
-        } else {
-            let avant = p.y
-            v.dy -= g * CGFloat(dt)
-            p.x += v.dx * CGFloat(dt)
-            p.y += v.dy * CGFloat(dt)
-            p.x = max(demi + 4, min(size.width - demi - 4, p.x))
-            // il se pose : sur le haut d'une fenêtre franchi en descendant
-            if v.dy <= 0, let (haut, id) = surface(sous: p.x, avant, tolerance: 1), haut <= avant + 1, haut >= p.y {
-                p.y = haut
-                support = id
-                auSol = true
-                v = .zero
-                return
-            }
-            // contre une fenêtre par le côté : il glisse le long, sans perdre son élan (passé au-dessus, il repart)
-            if let (haut, _) = obstacle(p.x + (v.dx >= 0 ? demi : -demi), p.y), haut > p.y + 2 {
-                p.x -= v.dx * CGFloat(dt)
-                // en redescendant contre la paroi, l'élan ne sert plus
-                if v.dy < 0, haut > p.y + marcheMax { v.dx = 0 }
-            }
-
+            if pointe.y > bureau.encoche.minY { l.removeFromParent(); return true }
+            return false
         }
     }
 
-    /// Une fenêtre à atteindre d'un saut, devant lui : (x, hauteur) du point où il se posera.
-    private func cibleDeSaut() -> (CGFloat, CGFloat)? {
-        var meilleure: (CGFloat, CGFloat, CGFloat)?
-        for (i, f) in fenetres.enumerated() {
-            let haut = f.cadre.maxY
-            guard haut - p.y <= hauteurSaut - 10 * ks, p.y - haut <= 300 * ks, f.id != support else { continue }
-            let bord = sens > 0 ? f.cadre.minX + 14 * ks : f.cadre.maxX - 14 * ks
-            let dx = (bord - p.x) * sens
-            guard dx > 0, dx < 280 * ks, visible(bord, haut, indice: i) else { continue }
-            // la plus haute d'abord : on grimpe
-            let note = haut - dx * 0.2
-            if meilleure == nil || note > meilleure!.2 { meilleure = (bord, haut, note) }
+    // MARK: Le monstre se défend
+
+    private func monstre(_ dt: Double) {
+        etatDepuis += dt
+        if colere != colereAvant {
+            // une colère de plus : il rugit (il tremble) et se cache aussitôt
+            colereAvant = colere
+            blesse = 0.5
+            etat = .rentre; etatDepuis = 0
         }
-        return meilleure.map { ($0.0, $0.1) }
+        switch etat {
+        case .cache:
+            sortie = max(0, sortie - CGFloat(dt / 0.3))
+            if etatDepuis > dureeEtat { etat = .sort; etatDepuis = 0 }
+        case .sort:
+            sortie = min(1, sortie + CGFloat(dt / 0.4))
+            if sortie >= 1 {
+                etat = .dehors; etatDepuis = 0
+                dureeEtat = [2.6, 3.0, 3.4][colere - 1]
+                coupsCetteSortie = 0
+                avantAttaque = 0.3
+            }
+        case .dehors:
+            attaquer(dt)
+            // trop touché, il se protège : il rentre plus tôt
+            if etatDepuis > dureeEtat || coupsCetteSortie >= 9 + 3 * colere, rayonX == nil, rayonCharge <= 0 {
+                etat = .rentre; etatDepuis = 0
+            }
+        case .rentre:
+            sortie = max(0, sortie - CGFloat(dt / 0.35))
+            ouverture += (0 - ouverture) * CGFloat(min(1, dt * 8))
+            if sortie <= 0 {
+                etat = .cache; etatDepuis = 0
+                dureeEtat = [1.6, 1.2, 0.9][colere - 1] * Double.random(in: 0.8...1.25)
+            }
+        }
+        rayonAvance(dt)
     }
 
-    private func sauterVers(hauteur h: CGFloat, vx: CGFloat) {
-        auSol = false
-        support = nil
-        v = CGVector(dx: vx, dy: sqrt(2 * g * max(10, h)))
+    private func attaquer(_ dt: Double) {
+        avantAttaque -= dt
+        ouverture += ((avantAttaque < 0.3 ? 1 : 0.15) - ouverture) * CGFloat(min(1, dt * 10))
+        guard avantAttaque <= 0, rayonX == nil, rayonCharge <= 0 else { return }
+        avantAttaque = [1.15, 0.9, 0.75][colere - 1]
+        let choix: Int
+        switch colere {
+        case 1: choix = 0
+        case 2: choix = Bool.random() ? 0 : 1
+        default: choix = [0, 1, 2, 2].randomElement()!
+        }
+        switch choix {
+        case 0:
+            // il te crache tes apps, en cloche, droit sur toi : elles rebondissent sur le Dock
+            for n in 0..<colere {
+                differer(Double(n) * 0.18) { [weak self] in self?.cracherIcone(vers: (self?.hx ?? 0) + CGFloat.random(in: -140...140) * CGFloat(n)) }
+            }
+        case 1:
+            // une pluie d'icônes, sur une large bande autour de toi
+            for n in 0..<(6 + 3 * colere) {
+                differer(Double(n) * 0.07) { [weak self] in
+                    guard let self, self.phase == .combat else { return }
+                    let x = self.hx + CGFloat.random(in: -520...520) * self.ks
+                    self.lancerIcone(depuis: CGPoint(x: max(20, min(self.size.width - 20, x)), y: self.size.height - self.bureau.barreMenus - 10),
+                                     v: CGVector(dx: CGFloat.random(in: -40...40), dy: -CGFloat.random(in: 120...260) * self.ks),
+                                     taille: 30 * self.ks)
+                }
+            }
+        default:
+            // furieux : ses yeux chargent, puis le rayon balaie le Dock ; il faut le sauter
+            rayonCharge = 0.8
+            rayonSens = hx > bureau.encoche.midX ? -1 : 1
+            avantAttaque = 2.6
+        }
     }
 
-    // MARK: La fuite
+    private func cracherIcone(vers cible: CGFloat) {
+        guard phase == .combat else { return }
+        let (_, _, g0, _) = geometrie()
+        let t: CGFloat = 1.15
+        let gp = 1300 * ks
+        let vx = (max(40, min(size.width - 40, cible)) - g0.x) / t
+        let vy = (sol + 20 * ks - g0.y + 0.5 * gp * t * t) / t
+        lancerIcone(depuis: g0, v: CGVector(dx: vx, dy: vy), taille: 44 * ks)
+    }
 
-    private func fuir(_ dt: Double) {
-        avantGoutte -= dt
-        guard avantGoutte <= 0 else { return }
-        avantGoutte = max(0.16, 0.95 - 0.09 * Double(manche)) * Double.random(in: 0.5...1.5)
-        let e = bureau.encoche
-        let n = SKShapeNode(ellipseOf: CGSize(width: 9 * ks, height: 13 * ks))
-        n.fillColor = .black
-        n.strokeColor = NSColor.white.withAlphaComponent(0.85)
-        n.lineWidth = 1.5
-        n.position = CGPoint(x: e.midX + CGFloat.random(in: -(e.width / 2 - 14)...(e.width / 2 - 14)), y: e.minY - 4)
+    private func lancerIcone(depuis p: CGPoint, v: CGVector, taille: CGFloat) {
+        guard let tex = icones.randomElement() else { return }
+        let n = SKSpriteNode(texture: tex, size: CGSize(width: taille, height: taille))
+        n.position = p
         n.zPosition = 26
         addChild(n)
-        gouttes.append(Goutte(n, -(120 + 18 * CGFloat(manche)) * ks))
+        projectiles.append(Projectile(n, v, taille * 0.42, CGFloat.random(in: -5...5)))
     }
 
-    private func gouttesTombent(_ dt: Double) {
-        let corps = CGRect(x: p.x - taillePerso.width / 2, y: p.y, width: taillePerso.width, height: taillePerso.height)
-        gouttes.removeAll { goutte in
-            let avant = goutte.noeud.position.y
-            goutte.vy -= 700 * ks * CGFloat(dt)
-            goutte.noeud.position.y += goutte.vy * CGFloat(dt)
-            let q = goutte.noeud.position
-            // sur Bouchon : il chute
-            if phase == .route, !perso.isHidden, corps.insetBy(dx: -3, dy: -3).contains(q) {
-                etourdi = 0.9
-                auSol = false
-                support = nil
-                v = CGVector(dx: (q.x < p.x ? 1 : -1) * 180 * ks, dy: 220 * ks)
-                eclat(q, rouge)
-                annoncer("Une goutte l’a fait tomber")
-                goutte.noeud.removeFromParent()
-                return true
+    private func projectilesVolent(_ dt: Double) {
+        let gp = 1300 * ks
+        let corpsHeros = CGRect(x: hx - 22 * ks, y: hy, width: 44 * ks, height: heros.hauteur * 0.92)
+        projectiles.removeAll { p in
+            p.t += dt
+            if p.t > 6 { p.noeud.removeFromParent(); return true }
+            p.v.dy -= gp * CGFloat(dt)
+            p.noeud.position.x += p.v.dx * CGFloat(dt)
+            p.noeud.position.y += p.v.dy * CGFloat(dt)
+            p.noeud.zRotation += p.spin * CGFloat(dt)
+            // il rebondit sur le Dock, deux fois, puis s'efface
+            if p.noeud.position.y - p.rayon < sol, p.v.dy < 0 {
+                p.noeud.position.y = sol + p.rayon
+                p.rebonds += 1
+                p.v.dy = -p.v.dy * 0.55
+                p.v.dx *= 0.8
+                if p.rebonds > 2 { p.t = 5.6 }
             }
-            // sur une fenêtre : elle s'écrase (tes fenêtres sont des parapluies)
-            for (i, f) in fenetres.enumerated() {
-                let haut = f.cadre.maxY
-                if q.x >= f.cadre.minX, q.x <= f.cadre.maxX, avant >= haut, q.y < haut, visible(q.x, haut, indice: i) {
-                    eclat(CGPoint(x: q.x, y: haut), NSColor.white)
-                    goutte.noeud.removeFromParent()
-                    return true
-                }
-            }
-            // sur le bureau nu : elle brûle le fond d'écran
-            if q.y < plancher + 4 {
-                bruler(CGPoint(x: q.x, y: max(q.y, plancher + 2)))
-                goutte.noeud.removeFromParent()
+            if p.t > 5.6 { p.noeud.alpha = max(0, p.noeud.alpha - CGFloat(dt) * 4) }
+            if p.noeud.position.x < -60 || p.noeud.position.x > size.width + 60 { p.noeud.removeFromParent(); return true }
+            if phase == .combat, p.t < 5.6, corpsHeros.insetBy(dx: -p.rayon * 0.6, dy: -p.rayon * 0.6).contains(p.noeud.position) {
+                touche(depuis: p.noeud.position)
+                eclat(p.noeud.position, rouge)
+                p.noeud.removeFromParent()
                 return true
             }
             return false
         }
     }
 
-    private func bruler(_ p: CGPoint) {
-        guard let i = papier.indiceSous(p) else { return }
-        let (c, r) = papier.colonneRangee(i)
-        for (dc, dr) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] where Bool.random() || (dc == 0 && dr == 0) {
-            if let j = papier.indice(c + dc, r + dr) { papier.manger(j) }
+    private func rayonAvance(_ dt: Double) {
+        let (_, _, g0, _) = geometrie()
+        if rayonCharge > 0 {
+            rayonCharge -= dt
+            if rayonCharge <= 0 { rayonX = rayonSens > 0 ? 0 : size.width }
         }
-        eclat(p, NSColor(srgbRed: 1, green: 0.6, blue: 0.2, alpha: 1))
+        guard var x = rayonX else { rayon.path = nil; return }
+        x += rayonSens * 1150 * ks * CGFloat(dt)
+        rayonX = x
+        let impact = CGPoint(x: x, y: sol + 6)
+        let l = CGMutablePath()
+        l.move(to: CGPoint(x: g0.x, y: g0.y + 20 * k))
+        l.addLine(to: impact)
+        rayon.path = l
+        eclat(impact, rouge)
+        // il te touche si tu es au sol (ou trop bas) là où il passe
+        if phase == .combat, abs(x - hx) < 26 * ks, hy < sol + 46 * ks { touche(depuis: impact) }
+        if x < -20 || x > size.width + 20 { rayonX = nil; rayon.path = nil }
+    }
+
+    // MARK: Les coups
+
+    private func touche(depuis p: CGPoint) {
+        guard intouchable <= 0, phase == .combat else { return }
+        intouchable = 1.4
+        guard let (_, n) = heros.perdre() else {
+            perdre()
+            return
+        }
+        // le membre perdu tombe, et rebondit sur le Dock
+        let monde = heros.racine.convert(n.position, to: self)
+        n.removeFromParent()
+        n.position = monde
+        n.setScale(heros.racine.xScale < 0 ? -1 : 1)
+        n.zPosition = 27
+        addChild(n)
+        tombes.append(Tombe(n, CGVector(dx: (monde.x < p.x ? -1 : 1) * 260 * ks, dy: 520 * ks), CGFloat.random(in: -8...8)))
+    }
+
+    private func membresTombent(_ dt: Double) {
+        tombes.removeAll { t in
+            t.t += dt
+            t.v.dy -= g * CGFloat(dt)
+            t.noeud.position.x += t.v.dx * CGFloat(dt)
+            t.noeud.position.y += t.v.dy * CGFloat(dt)
+            t.noeud.zRotation += t.spin * CGFloat(dt)
+            if t.noeud.position.y < sol + 10, t.v.dy < 0 { t.noeud.position.y = sol + 10; t.v.dy = -t.v.dy * 0.4; t.v.dx *= 0.7; t.spin *= 0.6 }
+            if t.t > 2.2 { t.noeud.alpha -= CGFloat(dt) * 2 }
+            if t.t > 2.7 { t.noeud.removeFromParent(); return true }
+            return false
+        }
+    }
+
+    // MARK: Fins
+
+    private func gagner() {
+        changer(.gagne)
+        rayonX = nil
+        rayonCharge = 0
+        for p in projectiles { p.t = 5.6 }
+        ecrire(titre, "Encoche libérée")
+        ecrire(sousTitre, "En \(Int(temps / 60)) min \(String(format: "%02d", Int(temps) % 60)) · espace pour rejouer · échap pour quitter")
+        titre.isHidden = false
+        sousTitre.isHidden = false
+        // il recrache tes apps en feu d'artifice
+        for n in 0..<10 {
+            differer(Double(n) * 0.08) { [weak self] in
+                guard let self else { return }
+                let (_, _, g0, _) = self.geometrie()
+                self.lancerIcone(depuis: g0, v: CGVector(dx: CGFloat.random(in: -500...500) * self.ks, dy: CGFloat.random(in: 200...700) * self.ks),
+                                 taille: 40 * self.ks)
+            }
+        }
+    }
+
+    private func perdre() {
+        changer(.perdu)
+        rayonX = nil
+        rayonCharge = 0
+        ecrire(titre, "Avalé")
+        ecrire(sousTitre, "Il ne reste que la tête · espace pour rejouer · échap pour quitter")
+        titre.isHidden = false
+        sousTitre.isHidden = false
+        // la tête Finder s'envole dans l'encoche
+        if let tete = heros.morceaux[.tete] {
+            let monde = heros.racine.convert(tete.position, to: self)
+            tete.removeFromParent()
+            tete.position = monde
+            addChild(tete)
+            let (_, _, g0, _) = geometrie()
+            tete.run(.group([.move(to: g0, duration: 0.9), .scale(to: 0.2, duration: 0.9), .rotate(byAngle: 6, duration: 0.9)]))
+            tete.run(.sequence([.wait(forDuration: 0.9), .removeFromParent()]))
+        }
+    }
+
+    func recommencer() {
+        guard (phase == .gagne || phase == .perdu), phaseDepuis > 1 else { return }
+        NotificationCenter.default.post(name: .recommencerGulp, object: nil)
+    }
+
+    /// Pour la capture : où en est la partie.
+    var resume: String {
+        "phase \(phase) · \(Int(temps)) s · colère \(colere) · monstre \(Int(max(0, pv))) PV (\(etat)) · héros \(heros.restants.count) membres"
+    }
+
+    // MARK: Dessin
+
+    /// Sa forme : l'encoche, et sous elle sa tête noire qui pend (toujours la même taille) ; le bas, la gueule, la
+    /// demi-largeur.
+    private func geometrie() -> (CGPath, CGFloat, CGPoint, CGFloat) {
+        let n = bureau.encoche
+        let haut = size.height + 3
+        let tremble = blesse > 0 ? CGFloat.random(in: -4...4) : 0
+        let cx = n.midX + tremble
+        let w = n.width * apparition
+        let x0 = cx - w / 2, x1 = cx + w / 2
+        let yN = n.minY
+        let r = min(10, n.height * 0.35) * apparition
+        let respire = CGFloat(sin(temps * 2.6)) * 3 * sortie
+        let hb = max(0, 64 * k * sortie + respire)
+        let demi = max(n.width * 0.34, 34) * k * min(1, sortie * 1.4)
+        let p = CGMutablePath()
+        p.move(to: CGPoint(x: x0, y: haut))
+        p.addLine(to: CGPoint(x: x0, y: yN + r))
+        if hb < 2 || demi < 2 {
+            p.addQuadCurve(to: CGPoint(x: x0 + r, y: yN), control: CGPoint(x: x0, y: yN))
+            p.addLine(to: CGPoint(x: x1 - r, y: yN))
+            p.addQuadCurve(to: CGPoint(x: x1, y: yN + r), control: CGPoint(x: x1, y: yN))
+        } else {
+            p.addCurve(to: CGPoint(x: cx - demi, y: yN - hb * 0.5),
+                       control1: CGPoint(x: x0, y: yN - hb * 0.1), control2: CGPoint(x: cx - demi, y: yN - hb * 0.16))
+            p.addCurve(to: CGPoint(x: cx, y: yN - hb),
+                       control1: CGPoint(x: cx - demi, y: yN - hb * 0.86), control2: CGPoint(x: cx - demi * 0.55, y: yN - hb))
+            p.addCurve(to: CGPoint(x: cx + demi, y: yN - hb * 0.5),
+                       control1: CGPoint(x: cx + demi * 0.55, y: yN - hb), control2: CGPoint(x: cx + demi, y: yN - hb * 0.86))
+            p.addCurve(to: CGPoint(x: x1, y: yN + r),
+                       control1: CGPoint(x: cx + demi, y: yN - hb * 0.16), control2: CGPoint(x: x1, y: yN - hb * 0.1))
+        }
+        p.addLine(to: CGPoint(x: x1, y: haut))
+        p.closeSubpath()
+        return (p, yN - hb, CGPoint(x: cx, y: yN - hb * 0.72), max(demi, n.width * 0.4))
+    }
+
+    private func dessinerMonstre() {
+        let (path, bas, g0, demi) = geometrie()
+        corps.path = apparition > 0.01 ? path : nil
+        corps.fillColor = blesse > 0 && Int(temps * 30) % 2 == 0 ? NSColor(white: 0.25, alpha: 1) : .black
+        let n = bureau.encoche
+        let hb = n.minY - bas
+        // ses yeux : dehors, dans sa tête ; caché, ils guettent dans l'encoche (plus petits)
+        let guette = phase == .eveil || phase == .combat || phase == .perdu
+        let rayonOeil = (sortie > 0.3 ? 7.5 : 4.5) * ks
+        let yOeil = sortie > 0.3 ? n.minY - hb * 0.4 : n.midY - 2
+        let ecart = sortie > 0.3 ? demi * 0.4 : n.width * 0.18
+        let charge = rayonCharge > 0 || rayonX != nil
+        for (s, (o, p)) in zip([-1.0, 1.0], zip(yeux, pupilles)) {
+            let c = CGPoint(x: n.midX + CGFloat(s) * ecart, y: yOeil)
+            o.path = CGPath(ellipseIn: CGRect(x: -rayonOeil, y: -rayonOeil, width: 2 * rayonOeil, height: 2 * rayonOeil), transform: nil)
+            o.position = c
+            o.fillColor = charge ? rouge : .white
+            o.isHidden = !guette || (phase == .eveil && phaseDepuis < 0.3)
+            let vers = CGPoint(x: hx - c.x, y: hy - c.y)
+            let l = max(1, hypot(vers.x, vers.y))
+            p.path = CGPath(ellipseIn: CGRect(x: -rayonOeil * 0.45, y: -rayonOeil * 0.45, width: rayonOeil * 0.9, height: rayonOeil * 0.9), transform: nil)
+            p.position = CGPoint(x: c.x + vers.x / l * rayonOeil * 0.45, y: c.y + vers.y / l * rayonOeil * 0.45)
+            p.isHidden = o.isHidden || phase == .gagne
+        }
+        let o = max(ouverture, phase == .perdu ? 1 : 0)
+        let lw = (14 + 26 * o) * ks, lh = (3 + 18 * o) * ks
+        gueule.path = CGPath(ellipseIn: CGRect(x: g0.x - lw / 2, y: g0.y - lh / 2, width: lw, height: lh), transform: nil)
+        gueule.isHidden = sortie < 0.4
+        let w: CGFloat = 150 * ks
+        let r = CGRect(x: n.midX - w / 2, y: bas - 22 * ks, width: w, height: 6 * ks)
+        barreFond.path = CGPath(roundedRect: r, cornerWidth: 3 * ks, cornerHeight: 3 * ks, transform: nil)
+        barrePV.path = CGPath(roundedRect: CGRect(x: r.minX, y: r.minY, width: w * CGFloat(max(0, pv) / SceneJeu.pvMax), height: r.height),
+                              cornerWidth: 3 * ks, cornerHeight: 3 * ks, transform: nil)
+        barreFond.isHidden = phase != .combat || sortie < 0.5
+        barrePV.isHidden = barreFond.isHidden
     }
 
     private func eclat(_ p: CGPoint, _ couleur: NSColor) {
-        let n = SKShapeNode(circleOfRadius: 4)
+        let n = SKShapeNode(circleOfRadius: 5)
         n.strokeColor = couleur
         n.lineWidth = 2
         n.fillColor = .clear
@@ -459,187 +684,8 @@ final class SceneJeu: SKScene {
         addChild(n)
         eclats.append((n, 0))
     }
+}
 
-    // MARK: Bouché, débouché
-
-    private func boucher() {
-        phase = .bouche
-        bouchee = 3.2
-        bouchons += 1
-        if bouchons > record { record = bouchons; UserDefaults.standard.set(record, forKey: "record-bouchons") }
-        perso.isHidden = true
-        liege.isHidden = false
-        annoncer(bouchons == 1 ? "Bouché ! La fuite s’arrête" : "Bouché ! \(bouchons) bouchons")
-    }
-
-    private func deboucher() {
-        // pop : le bouchon saute, la fuite reprend, plus fort
-        liege.isHidden = true
-        eclat(CGPoint(x: bureau.encoche.midX, y: bureau.encoche.minY), .white)
-        manche += 1
-        annoncer("Pop ! Elle fuit de nouveau, plus fort")
-        placerAuDepart()
-        phase = .route
-    }
-
-    private func perdre() {
-        phase = .perdu
-        perso.isHidden = true
-        for gt in gouttes { gt.noeud.removeFromParent() }
-        gouttes = []
-        ecrire(titre, "Aspiré")
-        ecrire(sousTitre, "\(bouchons) bouchon\(bouchons > 1 ? "s" : "") · espace ou « Recommencer » pour rejouer")
-        titre.isHidden = false
-        sousTitre.isHidden = false
-    }
-
-    /// Perdu : elle aspire ton fond d'écran, rangée après rangée, du haut vers le bas (elle ne change pas de taille).
-    private func aspirer(_ dt: Double) {
-        aspiration = min(1, aspiration + CGFloat(dt / 2.4))
-        let jusqua = Int(CGFloat(papier.rangees) * (1 - aspiration))
-        let cible = CGPoint(x: bureau.encoche.midX, y: bureau.encoche.midY)
-        for r in stride(from: papier.rangees - 1, through: max(0, jusqua), by: -1) {
-            for c in 0..<papier.colonnes {
-                guard let i = papier.indice(c, r), papier.present[i] else { continue }
-                papier.manger(i)
-                guard (c + r) % 4 == 0 else { continue }
-                let t = papier.tuiles[i]
-                let n = SKSpriteNode(texture: t.texture, size: t.size)
-                n.position = papier.centre(i)
-                n.zPosition = 20
-                addChild(n)
-                aspires.append((n, n.position, 0))
-            }
-        }
-        aspires = aspires.compactMap { (n, depart, t) in
-            let t2 = t + dt
-            let u = CGFloat(min(1, t2 / 0.7))
-            let e = u * u
-            n.position = CGPoint(x: depart.x + (cible.x - depart.x) * e, y: depart.y + (cible.y - depart.y) * e)
-            n.setScale(1 - 0.85 * e)
-            n.zRotation = u * 3
-            if u >= 1 { n.removeFromParent(); return nil }
-            return (n, depart, t2)
-        }
-    }
-
-    func recommencer() {
-        guard phase == .perdu || phase == .route else { return }
-        for i in 0..<papier.total { papier.rendre(i) }
-        for gt in gouttes { gt.noeud.removeFromParent() }
-        for (n, _, _) in aspires { n.removeFromParent() }
-        gouttes = []
-        aspires = []
-        aspiration = 0
-        manche = 1
-        bouchons = 0
-        avantGoutte = 2
-        titre.isHidden = true
-        sousTitre.isHidden = true
-        liege.isHidden = true
-        depart = 0
-        placerAuDepart()
-        phase = .route
-    }
-
-    /// Pour la capture : où en est la partie.
-    var resume: String {
-        "phase \(phase) · \(Int(temps)) s · manche \(manche) · bouchons \(bouchons) · Bouchon \(Int(p.x)),\(Int(p.y)) \(auSol ? "au sol" : "en l’air") · fond \(Int(papier.reste * 100)) %"
-    }
-
-    // MARK: Dessin
-
-    private func dessiner() {
-        let e = bureau.encoche
-        let w = e.width * apparition
-        let r = min(10, e.height * 0.35)
-        let haut = size.height + 3
-        let chemin = CGMutablePath()
-        chemin.move(to: CGPoint(x: e.midX - w / 2, y: haut))
-        chemin.addLine(to: CGPoint(x: e.midX - w / 2, y: e.minY + r))
-        chemin.addQuadCurve(to: CGPoint(x: e.midX - w / 2 + r, y: e.minY), control: CGPoint(x: e.midX - w / 2, y: e.minY))
-        chemin.addLine(to: CGPoint(x: e.midX + w / 2 - r, y: e.minY))
-        chemin.addQuadCurve(to: CGPoint(x: e.midX + w / 2, y: e.minY + r), control: CGPoint(x: e.midX + w / 2, y: e.minY))
-        chemin.addLine(to: CGPoint(x: e.midX + w / 2, y: haut))
-        chemin.closeSubpath()
-        encoche.path = w > 1 ? chemin : nil
-        let lw = 26 * ks, lh = 12 * ks
-        liege.path = CGPath(roundedRect: CGRect(x: e.midX - lw / 2, y: e.minY - lh + 3, width: lw, height: lh),
-                            cornerWidth: 4, cornerHeight: 4, transform: nil)
-        // Bouchon : il marche (deux images), saute, titube quand une goutte l'a eu
-        perso.position = p
-        perso.xScale = sens >= 0 ? 1 : -1
-        if !auSol { perso.texture = textures[2] }
-        else if etourdi > 0 { perso.texture = textures[2]; perso.zRotation = CGFloat(sin(temps * 30)) * 0.15 }
-        else { perso.texture = textures[Int(marche * 8) % 2]; perso.zRotation = 0 }
-        if auSol, etourdi <= 0 { perso.zRotation = 0 }
-        aide.alpha = CGFloat(max(0, min(1, (10 - temps) / 1.5)))
-        aide.isHidden = phase != .route && phase != .arrivee
-        annonce.position = CGPoint(x: size.width / 2, y: size.height * 0.62)
-    }
-
-    // MARK: Le dessin de Bouchon
-
-    /// c liège, d liège foncé, k noir, w blanc ; trois images : deux pas, un saut.
-    private static let motifs: [[String]] = [
-        ["..kkkkkk..",
-         ".kccdccck.",
-         "kccccccdck",
-         "kcwkccwkck",
-         "kcccccccck",
-         "kcdcccccck",
-         "kccccdccck",
-         ".kccccccck",
-         "..kkkkkkk.",
-         "..k....k..",
-         ".kk....kk."],
-        ["..kkkkkk..",
-         ".kccdccck.",
-         "kccccccdck",
-         "kcwkccwkck",
-         "kcccccccck",
-         "kcdcccccck",
-         "kccccdccck",
-         ".kccccccck",
-         "..kkkkkkk.",
-         "...k..k...",
-         "...kk.kk.."],
-        ["..kkkkkk..",
-         ".kccdccck.",
-         "kccccccdck",
-         "kcwkccwkck",
-         "kcccccccck",
-         "kcdcccccck",
-         "kccccdccck",
-         ".kccccccck",
-         "..kkkkkkk.",
-         ".k......k.",
-         "k........k"],
-    ]
-
-    private static func texture(_ motif: [String], pixel: CGFloat) -> SKTexture {
-        let echelle: CGFloat = 2
-        let c = pixel * echelle
-        let lignes = motif.count, cols = motif[0].count
-        let w = Int(CGFloat(cols) * c), h = Int(CGFloat(lignes) * c)
-        let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        let couleurs: [Character: CGColor] = [
-            "c": CGColor(srgbRed: 0.79, green: 0.57, blue: 0.37, alpha: 1),
-            "d": CGColor(srgbRed: 0.61, green: 0.42, blue: 0.24, alpha: 1),
-            "k": CGColor(gray: 0, alpha: 1),
-            "w": CGColor(gray: 1, alpha: 1),
-        ]
-        for (r, l) in motif.enumerated() {
-            for (col, ch) in l.enumerated() {
-                guard let couleur = couleurs[ch] else { continue }
-                ctx.setFillColor(couleur)
-                ctx.fill(CGRect(x: CGFloat(col) * c, y: CGFloat(h) - CGFloat(r + 1) * c, width: c, height: c))
-            }
-        }
-        let t = SKTexture(cgImage: ctx.makeImage()!)
-        t.filteringMode = .nearest
-        return t
-    }
+extension Notification.Name {
+    static let recommencerGulp = Notification.Name("recommencerGulp")
 }

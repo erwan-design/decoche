@@ -7,26 +7,26 @@ le concept tient sur tous les Mac.
 
 ## Jouer
 
-Double-cliquer `build/GULP Bureau.app` (la refaire : `outils/app.sh`). Tes apps restent là : ce sont elles, le
-terrain. Le panneau en haut à gauche donne le score, « Recommencer », « Quitter » (ou **échap** quand le jeu est au
-premier plan).
+Double-cliquer `build/GULP Bureau.app` (la refaire : `outils/app.sh`). Tes apps sont masquées au lancement (le bureau
+est dégagé) et reviennent quand tu quittes (**échap** ou ⌘Q). Si tu cliques ailleurs, le jeu se met en pause.
 
-## « Grimpe à l'encoche » (choix d'Erwan, 23/10)
+- **← →** : marcher sur le Dock · **↑** : sauter · **espace** : tirer
 
-Après trois essais refusés (monstre à langue : « copié-collé du mobile » ; Space Invaders : « trop copié ») et ses
-consignes (« se servir de l'encoche », « ne pas faire grossir le monstre »), le jeu tient sur ce que seul un Mac a :
-l'encoche, le Dock, et TES fenêtres.
+## Le jeu (brief d'Erwan du 23/10, après quatre essais refusés)
 
-- **L'encoche fuit** : elle laisse tomber des gouttes de noir. Sur le bureau nu, elles brûlent le fond d'écran ;
-  la moitié brûlée, elle aspire le reste (perdu). Elle ne grossit jamais.
-- **Bouchon**, un petit bouchon de liège à pattes, part du Dock pour aller la boucher. Il marche tout seul (façon
-  Lemmings) : il monte les petites marches, saute sur ce qu'il peut atteindre (le haut d'une fenêtre, jusqu'à ~150 pt
-  plus haut), fait demi-tour devant un mur ou un vide trop grand.
-- **Tes fenêtres sont le terrain** (`Fenetres.swift`, lu 30 fois par seconde, sans autorisation) : tu les déplaces
-  à la souris pour lui bâtir un chemin. Debout sur une fenêtre, il est **emporté** quand tu la déplaces (trop vite,
-  il perd l'équilibre). Elles sont aussi tes **parapluies** : une goutte sur Bouchon le fait chuter.
-- **Bouché** : la fuite s'arrête, puis le bouchon saute (« pop »), Bouchon repart du Dock (de l'autre côté), et la
-  manche suivante fuit plus fort. Score : les bouchons posés, et un record.
+« Un jeu simple et ludique qui utilise l'environnement macOS ; derrière l'encoche, un monstre qui a fusionné avec
+elle ; il se défend, nous on doit le détruire ; flèches et espace ; le personnage se construit avec la tête de l'app
+Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le personnage vient de ton Mac.
+
+- **Ton héros** (`Heros.swift`) : la tête Finder, le corps fait des premières apps de ton Dock (torse, bras,
+  jambes). Au lancement, les icônes jaillissent du Dock et s'assemblent. Chaque Mac a son héros.
+- **Tes vies se voient sur lui** : chaque coup lui fait perdre un membre, qui tombe et rebondit sur le Dock ; sans
+  membres, le coup suivant emporte la tête (elle s'envole dans l'encoche : « Avalé »).
+- **Le monstre** fait corps avec l'encoche (taille fixe). Il se défend : il sort pour attaquer, puis se cache dans
+  l'encoche (invulnérable ; ses yeux guettent) ; trop touché, il rentre plus tôt. Trois colères selon sa vie.
+- **Ses attaques** : il te crache tes apps (les icônes de ton Dock) en cloche, elles rebondissent ; une pluie
+  d'icônes ; furieux, le rayon de ses yeux balaie le Dock (à sauter). Tes tirs font éclater ce qu'il lance.
+- **Gagné** : « Encoche libérée », il recrache tes apps en feu d'artifice. Un combat d'environ 1 min 30.
 
 ## Comment ça tient sur le vrai bureau
 
@@ -43,8 +43,8 @@ l'encoche, le Dock, et TES fenêtres.
 
 ```
 swift build -c release
-.build/release/GulpBureau --capture image.png --secondes 20
+.build/release/GulpBureau --capture image.png --secondes 30
 ```
-La capture remplace tes fenêtres par un escalier de fenêtres inventées jusqu'à l'encoche (dessinées en gris sur
-l'image) ; la console donne l'état. Mesure : Bouchon le gravit et bouche l'encoche en ~17 s ; à la manche 2, parti
-de l'autre bord, il ne trouve plus de chemin (c'est à toi de déplacer les fenêtres).
+Le robot joue (sous le monstre quand il sort, il fuit ce qui tombe sur lui, saute le rayon) ; la console donne
+l'état. Mesures (écran 3440 × 1440) : il gagne vers 1 min 30 avec 0 ou 1 membre, ou perd vers 1 min 40 : à peu près
+une chance sur deux.
