@@ -10,7 +10,7 @@ le concept tient sur tous les Mac.
 Double-cliquer `build/GULP Bureau.app` (la refaire : `outils/app.sh`). Tes apps sont masquées au lancement (le bureau
 est dégagé) et reviennent quand tu quittes (**échap** ou ⌘Q). Si tu cliques ailleurs, le jeu se met en pause.
 
-- **← →** : marcher sur le Dock (ta base) · **↑** : sauter · **espace** : lancer une souris
+- **← →** : marcher sur le Dock (ta base) · **↑** : sauter · **espace** : lancer un curseur
 
 ## Le jeu (brief d'Erwan du 23/10, après quatre essais refusés)
 
@@ -21,24 +21,25 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
 - **Ton héros** (`Heros.swift`) : la tête Finder, le corps fait des premières apps de ton Dock (torse, bras,
   jambes). Au lancement, les icônes jaillissent de leur place dans le Dock et s'assemblent. Chaque Mac a son héros.
 - **Le Dock est ta base** : tu ne te déplaces que dessus (sa largeur, à peu près).
-- **Tes souris** (retour d'Erwan : « remplacer les lasers par des souris ») : tu en as 3, tu les lances vers le haut.
-  Une souris qui le touche, il te la renvoie **loin de toi** sur le Dock : rattrape-la au vol ou va la ramasser. Les
+- **Tes curseurs** (retour d'Erwan : « remplacer les lasers par des souris », puis « je parlais du curseur de la
+  souris ») : tu as 3 flèches du Mac, tu les lances vers le haut, pointe devant. Un curseur qui le touche, il te le
+  renvoie **loin de toi** : il se plante dans le Dock par la pointe ; rattrape-le au vol ou va le reprendre. Les
   mains vides, tu ne lances plus rien. C'est la réponse au « si on spam au milieu, même problème » : impossible de
-  rester dessous à tirer sans arrêt, il faut courir après ses souris. Elles cassent aussi ses apps (les grosses en
-  deux coups). Sous tes pieds, tes souris : pleines en main, pâles quand elles sont parties.
+  rester dessous à tirer sans arrêt, il faut courir après ses curseurs. Ils cassent aussi ses apps (les grosses en
+  deux coups). Sous tes pieds, tes curseurs : pleins en main, pâles quand ils sont partis.
 - **Le monstre** fait corps avec l'encoche (taille fixe). Il sort pour attaquer, puis se cache ; caché, il ne laisse
   qu'un liseré noir sous l'encoche, avec ses yeux (l'encoche d'un MacBook n'a pas de pixels). Trop touché, il rentre
-  plus tôt. Trois colères selon sa vie (48 coups de souris).
+  plus tôt. Trois colères selon sa vie (44 coups de curseur).
 - **Il te balance tes apps d'en haut** : en cloche sur toi (la première là où tu vas), ou sur ce que tu as laissé sur
-  le Dock (tes souris, un membre perdu : aller les chercher est un risque) ; une pluie d'icônes ; furieux, le rayon de
+  le Dock (tes curseurs, un membre perdu : aller les chercher est un risque) ; une pluie d'icônes ; furieux, le rayon de
   ses yeux balaie le Dock (à sauter). Les apps qui sortaient du Dock sont retirées (Erwan n'en était pas sûr).
 - **Tes vies se voient sur toi** : chaque coup te fait perdre un membre, projeté loin sur le Dock ; il t'y attend un
   court instant : passe dessus pour le remettre (« trouver un moyen de récupérer des membres »). **Sans jambes, tu te
   tasses sur le Dock** (plus lent, tu sautes moins haut) ; sans torse, la tête seule roule sur le Dock.
-- **Les bonus du Dock** : une app de ton Dock rebondit parfois avec une pastille rouge, comme une notification ; la
-  pastille dit ce qu'elle donne ; passe dessus : **une souris de plus** (jusqu'à 5), **curseurs chercheurs** (8 s :
-  des pointeurs qui vont le chercher, sans avoir à les ramasser), **roue multicolore** (3 roues : s'il en prend une,
-  il rame 3 s, figé dehors), ou un **membre de rechange**.
+- **Les bonus du Dock**, des curseurs du Mac eux aussi : une app de ton Dock rebondit parfois avec une pastille
+  rouge, comme une notification ; la pastille dit ce qu'elle donne ; passe dessus : **un curseur de plus** (jusqu'à
+  5), **le viseur** (8 s : tes curseurs vont le chercher et te reviennent seuls dans la main), **la roue
+  multicolore** (3 roues : s'il en prend une, il rame 3 s, figé dehors), ou un **membre de rechange**.
 - **Perdu : « À la corbeille »** (Erwan : la fin, ce n'est pas « avalé ») : la tête Finder file dans la Corbeille
   du Dock. **Gagné : « Encoche libérée »**, il recrache tes apps en feu d'artifice.
 
@@ -60,6 +61,6 @@ swift build -c release
 .build/release/GulpBureau --capture image.png --secondes 30
 ```
 Le robot joue, avec un temps de réaction humain (0,3 s) : il esquive, saute le rayon, va rechercher ses membres et
-ses souris, ramasse les bonus, lance sous le monstre. La console donne l'état (souris en main, coups reçus, membres
-rattrapés, arme, bonus). Mesures (écran 3440 × 1440) : un combat de 1 min 30 à 2 min 30 ; il rattrape environ six
-membres sur dix ; il gagne le plus souvent avec 0 à 3 membres, perd parfois.
+ses curseurs, ramasse les bonus, lance sous le monstre. La console donne l'état (curseurs en main, coups reçus, membres
+rattrapés, arme, bonus). Mesures (écran 3440 × 1440, 16 parties) : il gagne 3 fois sur 4, en 1 min 30 à 2 min 30 ;
+les défaites arrivent à la dernière colère.

@@ -8,7 +8,7 @@ import SpriteKit
 /// - le jeu, transparente, au-dessus de tout (même de la barre des menus, pour que le monstre sorte de l'encoche).
 /// Au lancement, les autres apps sont masquées (le bureau est dégagé) ; elles reviennent en quittant.
 ///
-///   GulpBureau                                    jouer (← → ↑, espace pour lancer une souris ; échap pour quitter)
+///   GulpBureau                                    jouer (← → ↑, espace pour lancer un curseur ; échap pour quitter)
 ///   GulpBureau --capture f.png [--secondes 30]    une image de la partie jouée par le robot, sans rien afficher
 final class FenetreBureau: NSWindow {
     override var canBecomeKey: Bool { true }
