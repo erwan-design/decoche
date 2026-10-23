@@ -24,15 +24,26 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
 - **Tes vies se voient sur lui** : chaque coup lui fait perdre un membre ; sans membres, le coup suivant emporte la
   tête (« Avalé »).
 - **Ton canon chauffe** : la tête Finder rougit, puis surchauffe (plus de tir 1,3 s). Retour d'Erwan : rester dessous
-  en tirant sans arrêt faussait tout ; et tes tirs n'arrêtent plus ce qu'il lance : il faut esquiver.
+  en tirant sans arrêt faussait tout.
+- **Tes tirs cassent ses apps** (retour d'Erwan) : les grosses en deux coups. Chaque tir dépensé sur une app n'est pas
+  sur lui.
 - **Le monstre** fait corps avec l'encoche (taille fixe). Il sort pour attaquer, puis se cache ; caché, il ne laisse
   qu'un liseré noir sous l'encoche, avec ses yeux (l'encoche d'un MacBook n'a pas de pixels). Trop touché, il rentre
   plus tôt. Trois colères selon sa vie.
-- **Il lance tes apps en courbe** (retour d'Erwan) : par le côté, elles reviennent en rasant le Dock (**saute**) ou à
-  hauteur de tête (**baisse-toi**) ; en cloche, elles retombent où tu es (**décale-toi**) ; puis deux courbes de
-  suite, une pluie d'icônes ; furieux, le rayon de ses yeux balaie le Dock (à sauter).
-- **Les bonus du Dock** : une app de ton Dock rebondit parfois (comme quand elle réclame ton attention) ; passe
-  dessus : tir triple, tir rapide sans surchauffe, méga-tirs, ou, s'il te manque un membre, elle le remplace.
+- **Il te balance tes apps d'en haut** : en cloche, elles retombent où tu es (décale-toi, ou casse-les) ; une pluie
+  d'icônes ; furieux, le rayon de ses yeux balaie le Dock (à sauter).
+- **Ton Dock se retourne contre toi** (idée d'Erwan, à la place des courbes jugées « hard ») : une app du Dock
+  tremble, noircit et ouvre ses yeux à lui ; elle sort du Dock et glisse vers toi, sa route en pointillé : au ras du
+  Dock, **saute** (ou retombe-lui dessus : elle est écrasée) ; à hauteur de tête, **baisse-toi**. Elle part d'une
+  place loin de toi ; jamais deux à la fois, sauf le doublé (même côté, une basse puis une haute).
+- **Les armes du Dock** (retour d'Erwan : « avoir une arme différente ») : une app de ton Dock rebondit parfois avec
+  une pastille rouge, comme une notification ; la pastille dit ce qu'elle donne ; passe dessus. Une arme à la fois,
+  une jauge sous tes pieds ; la même arme ramassée deux fois monte d'un niveau.
+  - **Éventail** (12 s) : le laser en 3, 5 puis 7 tirs.
+  - **Curseurs chercheurs** (10 s) : des pointeurs du Mac qui vont le chercher ; caché, ils chassent ses apps.
+  - **Projecteur** (6 s) : un rayon continu tant qu'espace est enfoncé, qui casse tout ce qu'il traverse.
+  - **Roue multicolore** (3 roues) : s'il en prend une, **il rame** 3 s, figé dehors, sans rien lancer.
+  - **Membre de rechange**, s'il t'en manque un.
 - **Gagné** : « Encoche libérée », il recrache tes apps en feu d'artifice.
 
 ## Comment ça tient sur le vrai bureau
@@ -52,6 +63,7 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
 swift build -c release
 .build/release/GulpBureau --capture image.png --secondes 30
 ```
-Le robot joue (il saute ce qui rase, se baisse sous ce qui vole haut, se décale, ramasse les bonus, tire sans
-surchauffer) ; la console donne l'état. Mesures (écran 3440 × 1440) : un combat de 1 min 30 à 2 min 30 ; le robot
-gagne parfois au bord de la défaite, perd souvent.
+Le robot joue (il saute ce qui glisse bas, se baisse sous ce qui glisse haut, se décale, ramasse les armes, tire
+sans surchauffer) ; la console donne l'état (arme en main, apps du Dock en route, bonus). Mesures (écran
+3440 × 1440) : 4 à 5 membres à la première colère ; un combat de 2 min à 2 min 30 ; le robot gagne deux fois sur
+trois, souvent avec 0 ou 1 membre.
