@@ -5,28 +5,26 @@ import SpriteKit
 ///
 /// Brief d'Erwan (23/10) : un jeu simple et ludique dans l'environnement macOS ; derrière l'encoche, un monstre qui a
 /// fusionné avec elle et se défend ; nous, le détruire ; flèches et espace ; le héros se construit avec la tête Finder.
-/// Ses retours, partie après partie : rester dessous et tirer sans arrêt faussait tout ; le Dock, c'est ma base ; qu'il
-/// lance les apps en courbe, pour que ↑ (sauter) et ↓ (se baisser) servent ; l'encoche d'un MacBook n'a pas de pixels :
-/// rien ne s'y dessine ; les courbes, « c'est hard des fois » : plutôt des apps qui sortent du Dock et glissent dessus ;
-/// les tirs doivent casser les apps lancées ; ramasser des choses, c'est aussi changer d'arme.
+/// Ses retours, partie après partie : le Dock, c'est ma base ; l'encoche d'un MacBook n'a pas de pixels (rien ne s'y
+/// dessine) ; rester au milieu et tirer en continu fausse le jeu (redit deux fois) ; les tirs doivent casser les apps
+/// lancées ; pas sûr des apps qui arrivent du Dock ; sans jambes, coller au Dock ; pouvoir récupérer ses membres ;
+/// remplacer les lasers par des souris ; la fin n'est pas « avalé ».
 ///
 /// Game design :
-/// - Le Dock est ta base : tu ne te déplaces que dessus (← →), tu sautes (↑), tu te baisses (↓), tu tires (espace).
-/// - Ton canon chauffe (la tête Finder rougit) : surchauffe, plus de tir un instant. Tes tirs cassent ses apps (les
-///   grosses en deux coups) : chaque tir dépensé sur une app n'est pas sur lui.
-/// - Il te balance tes apps, d'en haut : en cloche, elles retombent où tu es (décale-toi, ou casse-les) ; puis une
-///   pluie ; furieux, le rayon de ses yeux balaie le Dock.
-/// - Et ton Dock se retourne contre toi (idée d'Erwan, à la place des courbes) : une app du Dock tremble, noircit,
-///   ouvre ses yeux à lui ; elle sort du Dock et glisse vers toi, au ras du Dock (saute, ou retombe-lui dessus pour
-///   l'écraser) ou à hauteur de tête (baisse-toi), sa route en pointillé. Elle part d'une place loin de toi. Jamais
-///   deux à la fois (sauf le doublé : du même côté, une basse puis une haute) ; tant qu'elle arrive, il n'enchaîne rien
-///   à sa première colère, ensuite seulement une app en cloche.
+/// - Le Dock est ta base : tu ne te déplaces que dessus (← →), tu sautes (↑), tu lances une souris (espace).
+/// - Tes souris (3 au départ) : lancée, une souris monte ; si elle le touche, il te la renvoie loin de toi, sur le Dock ;
+///   rattrape-la au vol ou va la ramasser. Les mains vides, tu ne lances plus rien : impossible de rester dessous à
+///   tirer sans arrêt, il faut courir après ses souris. Elles cassent aussi ses apps (les grosses en deux coups).
 /// - Il se défend : il sort pour attaquer, puis se cache (ses yeux guettent juste sous l'encoche) ; trop touché, il
-///   rentre plus tôt. Trois colères.
+///   rentre plus tôt. Trois colères. Il te balance tes apps, en cloche, sur toi ou sur tes souris tombées (les ramasser
+///   est un risque) ; puis une pluie d'icônes ; furieux, le rayon de ses yeux balaie le Dock (saute).
+/// - Tes vies se voient sur ton héros : un coup, un membre perdu, projeté loin sur le Dock, qui t'attend un court instant (passe
+///   dessus pour le remettre ; il vise aussi ce que tu as laissé). Sans jambes, il se tasse sur le Dock, plus lent, il
+///   saute moins haut.
 /// - Une app de ton Dock rebondit parfois, avec une pastille rouge (comme quand elle réclame ton attention) : passe
-///   dessus. La pastille dit ce qu'elle donne : une arme (éventail, curseurs chercheurs, projecteur, roue multicolore
-///   qui le fait ramer) ou un membre de rechange. La même arme ramassée deux fois monte d'un niveau.
-/// - Tes vies se voient sur ton héros : un coup, un membre perdu.
+///   dessus. La pastille dit ce qu'elle donne : une souris de plus (jusqu'à 5), des curseurs chercheurs, la roue
+///   multicolore (qui le fait ramer) ou un membre de rechange.
+/// - Perdu : il te met à la corbeille (la tête Finder file dans la Corbeille du Dock). Gagné : « Encoche libérée ».
 final class SceneJeu: SKScene {
     enum Phase { case montage, eveil, combat, gagne, perdu }
     private enum Etat { case cache, sort, dehors, rentre }
@@ -56,25 +54,53 @@ final class SceneJeu: SKScene {
     private var hvx: CGFloat = 0
     private var hvy: CGFloat = 0
     private var auSol = true
-    private var accroupi: CGFloat = 0
     private var marche: CGFloat = 0
     private var intouchable: Double = 0
     private var rechargement: Double = 0
-    private var chaleur: CGFloat = 0
-    private var surchauffe: Double = 0
-    // MARK: Les armes (ramassées sur le Dock)
-    private enum Arme { case laser, eventail, curseurs, projecteur, roue }
-    private var arme = Arme.laser
+    private var departs: [Heros.Partie: CGPoint] = [:]
+    private final class Tombe {
+        let noeud: SKSpriteNode
+        let partie: Heros.Partie
+        var v: CGVector
+        var spin: CGFloat
+        var t: Double = 0
+        var pose = false
+        init(_ n: SKSpriteNode, _ p: Heros.Partie, _ v: CGVector, _ s: CGFloat) { noeud = n; partie = p; self.v = v; spin = s }
+    }
+    private var tombes: [Tombe] = []
+    private var coupsRecus = 0
+    private var rattrapes = 0
+
+    // MARK: Tes souris (Erwan : « remplacer les lasers par des souris »)
+    private enum EtatSouris { case monte, retombe, auSol }
+    private final class Souris {
+        let noeud: SKSpriteNode
+        var v: CGVector
+        var etat = EtatSouris.monte
+        var t: Double = 0
+        init(_ n: SKSpriteNode, _ v: CGVector) { noeud = n; self.v = v }
+    }
+    private var lancees: [Souris] = []
+    private var possedees = 3
+    private var enMain = 3
+    private var icSouris: [SKSpriteNode] = []
+    private let texSouris = SceneJeu.souris()
+    private var tailleSouris: CGSize { CGSize(width: 22 * ks, height: 36 * ks) }
+    /// Une souris posée sur le Dock.
+    private var solSouris: CGFloat { sol + tailleSouris.height * 0.5 }
+
+    // MARK: Les armes ramassées sur le Dock
+    private enum Arme { case souris, curseurs, roue }
+    private var arme = Arme.souris
     private var niveau = 1
     private var armeJusqua: Double = 0
-    private var armeDuree: Double = 1
+    private let armeDuree: Double = 8
     private var charges = 0
     private var chargesMax = 1
-    private let faisceau = SKShapeNode()
     private let jauge = SKShapeNode()
     private let texCurseur = SceneJeu.curseur()
     private let texRoue = SceneJeu.roue()
-    private enum SorteTir { case laser, curseur, roue }
+    private enum SorteTir { case curseur, roue }
     private final class Tir {
         let noeud: SKNode
         var v: CGVector
@@ -84,15 +110,6 @@ final class SceneJeu: SKScene {
         init(_ n: SKNode, _ v: CGVector, _ d: Double, _ s: SorteTir) { noeud = n; self.v = v; degats = d; sorte = s }
     }
     private var tirs: [Tir] = []
-    private var departs: [Heros.Partie: CGPoint] = [:]
-    private final class Tombe {
-        let noeud: SKSpriteNode
-        var v: CGVector
-        var spin: CGFloat
-        var t: Double = 0
-        init(_ n: SKSpriteNode, _ v: CGVector, _ s: CGFloat) { noeud = n; self.v = v; spin = s }
-    }
-    private var tombes: [Tombe] = []
 
     // MARK: Le monstre
     private let corps = SKShapeNode()
@@ -107,7 +124,8 @@ final class SceneJeu: SKScene {
     private var sortie: CGFloat = 0
     private var guet: CGFloat = 0
     private var apparition: CGFloat
-    private static let pvMax: Double = 330
+    /// Sa vie, en coups de souris.
+    private static let pvMax: Double = 48
     private var pv = SceneJeu.pvMax
     private var blesse: Double = 0
     private var coupsCetteSortie = 0
@@ -122,8 +140,9 @@ final class SceneJeu: SKScene {
     private var rayonSens: CGFloat = 1
     private let rayon = SKShapeNode()
     private var icones: [SKTexture] = []
+    private var versCorbeille: (SKSpriteNode, CGPoint)?
 
-    private enum Genre { case cloche, rasant, haut, pluie }
+    private enum Genre { case cloche, pluie }
     private final class Projectile {
         let noeud: SKSpriteNode
         let genre: Genre
@@ -134,21 +153,13 @@ final class SceneJeu: SKScene {
         let spin: CGFloat
         var vie: Int
         var casse: Double?
-        // sortie du Dock : sa place dans le Dock (`depart`), l'annonce (`attente`, sa route en pointillé `trace`), le bond
-        // jusqu'à sa hauteur (`cote`), puis elle glisse dans le sens `sens`
-        var depart = CGPoint.zero
-        var cote = CGPoint.zero
-        var sens: CGFloat = 1
-        var attente: Double = 0
-        var trace: SKShapeNode?
-        var retour = false
         init(_ n: SKSpriteNode, _ g: Genre, _ v: CGVector, _ r: CGFloat, _ s: CGFloat, vie: Int) {
             noeud = n; genre = g; self.v = v; rayon = r; spin = s; self.vie = vie
         }
     }
     private var projectiles: [Projectile] = []
 
-    private enum Contenu { case membre, arme(Arme) }
+    private enum Contenu { case membre, souris, curseurs, roue }
     private final class Bonus {
         let noeud: SKSpriteNode
         let x: CGFloat
@@ -170,7 +181,6 @@ final class SceneJeu: SKScene {
     private var bulleJusqua: Double = 0
 
     private let rouge = NSColor(srgbRed: 1, green: 0.30, blue: 0.24, alpha: 1)
-    private let cyan = NSColor(srgbRed: 0.35, green: 0.95, blue: 1, alpha: 1)
     private let or = NSColor(srgbRed: 1, green: 0.8, blue: 0.25, alpha: 1)
 
     init(bureau: Bureau, papier: ScenePapier) {
@@ -200,7 +210,6 @@ final class SceneJeu: SKScene {
 
     private var sol: CGFloat { bureau.hautDock > 8 ? bureau.hautDock : 0 }
     private var g: CGFloat { 2600 * ks }
-    private var hauteurHeros: CGFloat { heros.hauteur * (1 - 0.42 * accroupi) }
 
     // MARK: Construction
 
@@ -223,15 +232,17 @@ final class SceneJeu: SKScene {
         rayon.glowWidth = 6
         rayon.zPosition = 24
         addChild(rayon)
-        faisceau.fillColor = .white
-        faisceau.strokeColor = cyan
-        faisceau.lineWidth = 3
-        faisceau.glowWidth = 10
-        faisceau.zPosition = 27
-        addChild(faisceau)
         jauge.strokeColor = .clear
         jauge.zPosition = 31
         addChild(jauge)
+        // tes souris en main, sous tes pieds
+        for _ in 0..<5 {
+            let s = SKSpriteNode(texture: texSouris, size: CGSize(width: 9 * ks, height: 15 * ks))
+            s.zPosition = 31
+            s.isHidden = true
+            addChild(s)
+            icSouris.append(s)
+        }
         roueTete.texture = texRoue
         roueTete.size = CGSize(width: 34 * ks, height: 34 * ks)
         roueTete.zPosition = 13
@@ -251,7 +262,7 @@ final class SceneJeu: SKScene {
         etiquette(sousTitre, 18, .medium)
         sousTitre.position = CGPoint(x: size.width / 2, y: size.height * 0.55 - 40)
         etiquette(aide, 18, .bold)
-        aide.text = "← →  bouger     ↑  sauter     ↓  se baisser     espace  tirer"
+        aide.text = "← →  bouger     ↑  sauter     espace  lancer une souris (puis la rattraper)"
         aide.position = CGPoint(x: size.width / 2, y: sol + heros.hauteur + 90 * ks)
         etiquette(pauseLabel, 15, .semibold)
         pauseLabel.text = "Pause · reviens sur GULP pour reprendre"
@@ -287,7 +298,7 @@ final class SceneJeu: SKScene {
         (l.childNode(withName: "ombre") as? SKLabelNode)?.text = texte
     }
 
-    /// Un mot au-dessus de la tête (un bonus ramassé, la surchauffe).
+    /// Un mot au-dessus de la tête (un bonus ramassé, un membre rattrapé).
     private func dire(_ t: String, _ couleur: NSColor = .white, pendant d: Double = 1.2) {
         ecrire(bulle, t)
         bulle.fontColor = couleur
@@ -338,7 +349,7 @@ final class SceneJeu: SKScene {
             if !bureau.vraie { apparition = min(1, apparition + CGFloat(dt / 0.6)) }
             if phaseDepuis > 2.1 { changer(.eveil) }
         case .eveil:
-            heros.poser(marche: 0, enLAir: false, accroupi: 0)
+            heros.poser(marche: 0, enLAir: false)
             // il ouvre les yeux sous l'encoche, puis il sort
             guet = min(1, guet + CGFloat(dt / 0.4))
             if phaseDepuis > 0.9 { sortie = min(1, sortie + CGFloat(dt / 0.6)) }
@@ -352,10 +363,13 @@ final class SceneJeu: SKScene {
             guet = max(0, guet - CGFloat(dt))
             piloter(dt)
         case .perdu:
+            // il reste dehors, content de lui
             sortie = min(1, sortie + CGFloat(dt / 0.5))
-            ouverture += (1 - ouverture) * CGFloat(min(1, dt * 6))
+            ouverture += (0.35 - ouverture) * CGFloat(min(1, dt * 6))
+            corbeilleAvance()
         }
         tirer(dt)
+        sourisVolent(dt)
         projectilesVolent(dt)
         membresTombent(dt)
         eclats = eclats.compactMap { (n, t) in
@@ -366,8 +380,9 @@ final class SceneJeu: SKScene {
             return (n, t2)
         }
         dessinerMonstre()
+        dessinerSouris()
         aide.alpha = phase == .combat ? CGFloat(max(0, min(1, (8 - phaseDepuis) / 1.5))) : 0
-        bulle.position = CGPoint(x: hx, y: hy + heros.hauteur + 30 * ks)
+        bulle.position = CGPoint(x: hx, y: hy + heros.taille + 30 * ks)
         if temps > bulleJusqua { bulle.isHidden = true }
     }
 
@@ -394,25 +409,25 @@ final class SceneJeu: SKScene {
         }
     }
 
-    // MARK: Le héros : bouger, sauter, se baisser, tirer
+    // MARK: Le héros : bouger, sauter, lancer
 
     private func piloter(_ dt: Double) {
         var voulu: CGFloat = 0
         var saute = touches.contains(126)
-        var baisse = touches.contains(125)
         var tire = touches.contains(49)
-        if robot { (voulu, saute, baisse, tire) = pilote() }
+        if robot { (voulu, saute, tire) = pilote() }
         else {
             if touches.contains(123) { voulu -= 1 }
             if touches.contains(124) { voulu += 1 }
         }
-        if phase != .combat { saute = false; baisse = false; tire = false }
-        accroupi += ((baisse && auSol ? 1 : 0) - accroupi) * CGFloat(min(1, dt * 16))
-        let vitesse = 560 * ks * (1 - 0.65 * accroupi)
+        if phase != .combat { saute = false; tire = false }
+        // sans jambes, il se traîne sur le Dock
+        let tasse = heros.sansJambes
+        let vitesse = 560 * ks * (tasse ? 0.65 : 1)
         hvx += (voulu * vitesse - hvx) * CGFloat(min(1, dt * 12))
         // le Dock est ta base : tu n'en sors pas
         hx = max(dockMin + 24 * ks, min(dockMax - 24 * ks, hx + hvx * CGFloat(dt)))
-        if auSol, saute, accroupi < 0.3 { hvy = 1000 * ks; auSol = false }
+        if auSol, saute { hvy = 1000 * ks * (tasse ? 0.8 : 1); auSol = false }
         if !auSol {
             hvy -= g * CGFloat(dt)
             hy += hvy * CGFloat(dt)
@@ -421,149 +436,226 @@ final class SceneJeu: SKScene {
         if auSol, abs(hvx) > 40 { marche += CGFloat(dt) * 14 * (hvx > 0 ? 1 : -1) }
         heros.racine.position = CGPoint(x: hx, y: hy)
         heros.racine.xScale = hvx < -30 ? -1 : (hvx > 30 ? 1 : heros.racine.xScale)
-        heros.poser(marche: marche, enLAir: !auSol, accroupi: accroupi)
+        heros.poser(marche: marche, enLAir: !auSol)
         heros.racine.alpha = intouchable > 0 ? (Int(temps * 16) % 2 == 0 ? 0.3 : 1) : 1
         feu(tire, dt)
     }
 
-    /// Le tir, selon l'arme en main. Le laser (et son éventail) chauffe ; les armes ramassées s'épuisent.
-    private func feu(_ tire: Bool, _ dt: Double) {
-        if arme != .laser, arme == .roue ? charges <= 0 : temps > armeJusqua {
-            arme = .laser
-            niveau = 1
+    /// D'où part ce qu'il lance : sa main (s'il a encore un bras), sinon le haut de sa tête.
+    private func main() -> CGPoint {
+        for p in [Heros.Partie.brasD, .brasG] {
+            if let n = heros.morceaux[p], n.parent === heros.racine {
+                let m = heros.racine.convert(n.position, to: self)
+                return CGPoint(x: m.x, y: m.y + n.size.height * 0.4)
+            }
         }
-        surchauffe = max(0, surchauffe - dt)
-        chaleur = max(0, chaleur - CGFloat(dt) * 0.42)
-        heros.chauffer(surchauffe > 0 ? 1 : chaleur)
+        return CGPoint(x: hx, y: hy + heros.taille)
+    }
+
+    /// Espace : une souris (s'il en a en main), ou l'arme ramassée.
+    private func feu(_ tire: Bool, _ dt: Double) {
+        if arme == .curseurs, temps > armeJusqua { arme = .souris; niveau = 1 }
+        if arme == .roue, charges <= 0 { arme = .souris }
         rechargement -= dt
-        let tete = CGPoint(x: hx, y: hy + heros.sommet(accroupi: accroupi))
-        projecteur(tire && arme == .projecteur && phase == .combat, depuis: tete, dt)
         dessinerJauge()
-        guard tire, arme != .projecteur, rechargement <= 0, surchauffe <= 0, tirs.count < 14 else { return }
+        guard tire, rechargement <= 0, phase == .combat else { return }
+        let depart = main()
         switch arme {
-        case .laser, .eventail:
-            rechargement = 0.14
-            // l'éventail : 3, 5, puis 7 tirs
-            let n = arme == .eventail ? 1 + 2 * niveau : 1
-            for i in 0..<n {
-                let a = n == 1 ? 0 : (CGFloat(i) / CGFloat(n - 1) - 0.5) * (0.36 + 0.12 * CGFloat(niveau))
-                let l = SKShapeNode(rect: CGRect(x: -2, y: 0, width: 4, height: 26 * ks), cornerRadius: 2)
-                l.fillColor = cyan
-                l.strokeColor = cyan.withAlphaComponent(0.4)
-                l.glowWidth = 3
-                l.position = tete
-                l.zRotation = -a
-                l.zPosition = 28
-                addChild(l)
-                tirs.append(Tir(l, CGVector(dx: sin(a) * 1900, dy: cos(a) * 1900), 1, .laser))
-            }
-            chaleur += 0.12
-            if chaleur >= 1 {
-                chaleur = 1
-                surchauffe = 1.3
-                dire("Surchauffe !", rouge)
-            }
+        case .souris:
+            guard enMain > 0 else { return }
+            rechargement = 0.2
+            enMain -= 1
+            let n = SKSpriteNode(texture: texSouris, size: tailleSouris)
+            n.position = depart
+            n.zPosition = 28
+            addChild(n)
+            lancees.append(Souris(n, CGVector(dx: hvx * 0.12, dy: 1700)))
         case .curseurs:
             // des pointeurs du Mac qui vont le chercher (ou, caché, les apps au-dessus de toi) : 2, 3, puis 4
-            rechargement = 0.24
+            rechargement = 0.26
             let n = 1 + niveau
             for i in 0..<n {
                 let a = (CGFloat(i) / CGFloat(n - 1) - 0.5) * 1.3
                 let c = SKSpriteNode(texture: texCurseur, size: CGSize(width: 18 * ks, height: 29 * ks))
-                c.position = tete
+                c.position = depart
                 c.zPosition = 28
                 addChild(c)
-                tirs.append(Tir(c, CGVector(dx: sin(a) * 1250, dy: cos(a) * 1250), 1, .curseur))
+                tirs.append(Tir(c, CGVector(dx: sin(a) * 1250, dy: cos(a) * 1250), 0.4, .curseur))
             }
         case .roue:
             // la roue multicolore : s'il la prend, il rame (figé dehors, il ne lance rien)
             rechargement = 0.45
             charges -= 1
             let r = SKSpriteNode(texture: texRoue, size: CGSize(width: 40 * ks, height: 40 * ks))
-            r.position = tete
+            r.position = depart
             r.zPosition = 28
             addChild(r)
-            tirs.append(Tir(r, CGVector(dx: 0, dy: 1050), 4, .roue))
-        case .projecteur:
-            break
+            tirs.append(Tir(r, CGVector(dx: 0, dy: 1050), 2, .roue))
         }
     }
 
-    /// Le projecteur : tant qu'espace est enfoncé, un rayon continu, qui casse tout ce qu'il traverse.
-    private func projecteur(_ allume: Bool, depuis tete: CGPoint, _ dt: Double) {
-        guard allume else { faisceau.path = nil; return }
-        let (_, bas, _, demi) = geometrie()
-        let cx = bureau.encoche.midX
-        let w = (8 + 5 * CGFloat(niveau)) * ks * CGFloat(1 + 0.15 * sin(temps * 50))
-        let dessous = abs(hx - cx) < demi * 0.95
-        let haut = dessous ? bas + 2 : size.height - bureau.barreMenus
-        faisceau.path = CGPath(roundedRect: CGRect(x: hx - w / 2, y: tete.y, width: w, height: max(w, haut - tete.y)),
-                               cornerWidth: w / 2, cornerHeight: w / 2, transform: nil)
-        if dessous, sortie > 0.6 {
-            pv -= (5 + 2.5 * Double(niveau)) * dt
-            blesse = 0.1
-            if Int(temps * 14) != Int((temps - dt) * 14) { eclat(CGPoint(x: hx, y: bas), rouge) }
-            if pv <= 0 { gagner(); return }
-        }
-        for p in projectiles where p.casse == nil && p.t < 5.6 && abs(p.noeud.position.x - hx) < w / 2 + p.rayon
-            && p.noeud.position.y > tete.y && p.noeud.position.y < haut {
-            casser(p)
-        }
-    }
-
-    /// Une app touchée par tes tirs : elle éclate.
+    /// Une app touchée : elle éclate.
     private func casser(_ p: Projectile) {
         p.casse = 0
         eclat(p.noeud.position, .white)
     }
 
-    /// Sous ses pieds, ce qu'il reste de l'arme ramassée.
+    /// Sous ses pieds : ses souris (pleines en main, pâles quand elles sont parties) et la jauge de l'arme ramassée.
+    private func dessinerSouris() {
+        let ecart = 13 * ks
+        for (i, ic) in icSouris.enumerated() {
+            ic.isHidden = i >= possedees || phase != .combat
+            ic.alpha = i < enMain ? 1 : 0.28
+            ic.position = CGPoint(x: hx + (CGFloat(i) - CGFloat(possedees - 1) / 2) * ecart, y: hy - 12 * ks)
+        }
+    }
+
     private func dessinerJauge() {
-        guard arme != .laser, phase == .combat else { jauge.path = nil; return }
+        guard arme != .souris, phase == .combat else { jauge.path = nil; return }
         let reste = arme == .roue ? CGFloat(charges) / CGFloat(max(1, chargesMax))
             : CGFloat(max(0, (armeJusqua - temps) / armeDuree))
         let w = 70 * ks, h = 5 * ks
-        jauge.path = CGPath(roundedRect: CGRect(x: hx - w / 2, y: hy - 12 * ks, width: max(h, w * reste), height: h),
+        jauge.path = CGPath(roundedRect: CGRect(x: hx - w / 2, y: hy - 27 * ks, width: max(h, w * reste), height: h),
                             cornerWidth: h / 2, cornerHeight: h / 2, transform: nil)
-        jauge.fillColor = arme == .roue ? or : (arme == .curseurs ? .white : cyan)
+        jauge.fillColor = arme == .roue ? or : .white
     }
 
-    /// La démo et la capture : il esquive (saute ce qui glisse au ras du Dock, se baisse sous ce qui glisse haut, se décale), ramasse les
-    /// bonus, se place sous le monstre quand il sort, casse ce qui lui tombe dessus, et tire sans surchauffer.
-    private func pilote() -> (CGFloat, Bool, Bool, Bool) {
+    /// Où une souris va finir sur le Dock.
+    private func atterrissage(_ s: Souris) -> CGFloat {
+        guard s.etat == .retombe else { return s.noeud.position.x }
+        let gs = 2400 * ks
+        let y = s.noeud.position.y - solSouris
+        let t = (s.v.dy + (s.v.dy * s.v.dy + 2 * gs * max(0, y)).squareRoot()) / gs
+        return s.noeud.position.x + s.v.dx * t
+    }
+
+    /// La démo et la capture : il esquive ce qui tombe et saute le rayon ; il va rechercher ses membres, ses souris
+    /// quand il n'en a plus en main, les bonus ; il se place sous le monstre quand il sort, et lance.
+    private func pilote() -> (CGFloat, Bool, Bool) {
         let cx = bureau.encoche.midX
-        var cible = cx + CGFloat(sin(temps * 0.7)) * 120
+        var cible = cx + CGFloat(sin(temps * 0.7)) * 90
         if let b = bonus { cible = b.x }
-        var saute = false, baisse = false, fuite: CGFloat = 0, menace = false
-        for p in projectiles where p.casse == nil {
+        let aRamasser = lancees.filter { $0.etat != .monte }
+        if enMain == 0 || (sortie < 0.3 && enMain < possedees),
+           let s = aRamasser.min(by: { abs(atterrissage($0) - hx) < abs(atterrissage($1) - hx) }) {
+            cible = atterrissage(s)
+        }
+        if let t = tombes.min(by: { abs($0.noeud.position.x - hx) < abs($1.noeud.position.x - hx) }) { cible = t.noeud.position.x }
+        // un temps de réaction humain : il ne voit une app qu'au bout de 0,3 s
+        var saute = false, fuite: CGFloat = 0, menace = false
+        for p in projectiles where p.casse == nil && p.t > 0.3 {
             let pos = p.noeud.position
-            switch p.genre {
-            case .rasant, .haut:
-                guard (hx - pos.x) * p.sens > -30 * ks else { break }
-                let arrivee = max(0, p.attente + 0.3 - p.t) + max(0, abs(hx - pos.x) - 50 * ks) / vitesseGlisse
-                if p.genre == .rasant, arrivee < 0.26 { saute = true }
-                if p.genre == .haut, arrivee < 0.5 { baisse = true }
-            case .cloche, .pluie:
-                let t = max(0.05, (pos.y - sol) / max(60, -p.v.dy))
-                let ou = pos.x + p.v.dx * t
-                if t < 1.0, abs(hx - ou) < 110 * ks { fuite += (hx >= ou ? 1 : -1) }
-                if abs(pos.x - hx) < 70 * ks, pos.y > hy + heros.hauteur { menace = true }
-            }
+            let t = max(0.05, (pos.y - sol) / max(60, -p.v.dy))
+            let ou = pos.x + p.v.dx * t
+            if t < 1.0, abs(hx - ou) < 110 * ks { fuite += (hx >= ou ? 1 : -1) }
+            if abs(pos.x - hx) < 70 * ks, pos.y > hy + heros.taille { menace = true }
         }
         if fuite != 0 { cible = hx + fuite * 300 }
-        if baisse { cible = hx }
-        if let rx = rayonX, abs(rx - hx) < 220 * ks, (rx - hx) * rayonSens < 0 { saute = true }
+        if let rx = rayonX, abs(rx - hx) < 170 * ks, (rx - hx) * rayonSens < 0 { saute = true }
         let dessous = abs(hx - cx) < 60 * ks
         let tire: Bool
         switch arme {
-        case .projecteur: tire = (dessous && sortie > 0.6) || menace
-        case .roue: tire = dessous && sortie > 0.8 && gele <= 0
+        case .souris: tire = enMain > 0 && ((dessous && sortie > 0.6) || menace)
         case .curseurs: tire = sortie > 0.6 || menace
-        case .laser, .eventail: tire = (sortie > 0.6 || menace) && chaleur < 0.8
+        case .roue: tire = dessous && sortie > 0.8 && gele <= 0
         }
-        return (max(-1, min(1, (cible - hx) / 60)), saute, baisse && !saute, tire)
+        return (max(-1, min(1, (cible - hx) / 60)), saute, tire)
     }
 
+    // MARK: Tes souris en vol
+
+    /// Une souris rebondit (sur lui, sur une app, sur la barre des menus) et retombe sur le Dock, en `x`.
+    private func retomber(_ s: Souris, vers x: CGFloat) {
+        let gs = 2400 * ks
+        let p = s.noeud.position
+        let cible = max(dockMin + 30 * ks, min(dockMax - 30 * ks, x))
+        let duree = max(0.5, (2 * max(0, p.y - solSouris) / gs).squareRoot() * 1.15)
+        s.v = CGVector(dx: (cible - p.x) / duree, dy: (solSouris - p.y + 0.5 * gs * duree * duree) / duree)
+        s.etat = .retombe
+        s.t = 0
+    }
+
+    /// Là où il te renvoie tes souris : loin de toi, pour que tu coures.
+    private func loinDeToi() -> CGFloat {
+        let a = dockMin + 40 * ks, b = dockMax - 40 * ks
+        for _ in 0..<8 {
+            let x = CGFloat.random(in: a...b)
+            if abs(x - hx) > 260 * ks { return x }
+        }
+        return hx > (a + b) / 2 ? a : b
+    }
+
+    private func sourisVolent(_ dt: Double) {
+        let (_, bas, _, demi) = geometrie()
+        let cx = bureau.encoche.midX
+        let gs = 2400 * ks
+        let mains = CGRect(x: hx - 34 * ks, y: hy, width: 68 * ks, height: heros.taille + 10 * ks)
+        lancees.removeAll { s in
+            s.t += dt
+            switch s.etat {
+            case .monte:
+                s.noeud.position.x += s.v.dx * CGFloat(dt)
+                s.noeud.position.y += s.v.dy * CGFloat(dt)
+                s.noeud.zRotation = sin(CGFloat(s.t) * 30) * 0.15
+                let p = s.noeud.position
+                if phase == .combat {
+                    // une de ses apps : cassée (les grosses en deux coups), et la souris retombe près de là
+                    if let app = projectiles.first(where: { $0.casse == nil && $0.t < 5.6
+                        && hypot($0.noeud.position.x - p.x, $0.noeud.position.y - p.y) < $0.rayon + 12 * ks }) {
+                        app.vie -= 1
+                        if app.vie <= 0 { casser(app) } else { app.noeud.colorBlendFactor = 0.85; eclat(p, .white) }
+                        retomber(s, vers: p.x + CGFloat.random(in: -120...120) * ks)
+                        return false
+                    }
+                    // lui : touché s'il est dehors ; dans tous les cas, il te la renvoie loin de toi
+                    if p.y >= bas + 4, abs(p.x - cx) < demi * 0.95 {
+                        if sortie > 0.6 {
+                            pv -= 1
+                            blesse = 0.1
+                            if gele <= 0 { coupsCetteSortie += 1 }
+                            eclat(p, rouge)
+                            if pv <= 0 { gagner() }
+                        } else {
+                            eclat(CGPoint(x: p.x, y: bas), .white)
+                        }
+                        retomber(s, vers: loinDeToi())
+                        return false
+                    }
+                }
+                // ratée : elle cogne la barre des menus et retombe à peu près où elle est partie
+                if p.y > bureau.encoche.minY - 6 { retomber(s, vers: p.x + CGFloat.random(in: -60...60) * ks) }
+            case .retombe:
+                s.v.dy -= gs * CGFloat(dt)
+                s.noeud.position.x += s.v.dx * CGFloat(dt)
+                s.noeud.position.y += s.v.dy * CGFloat(dt)
+                s.noeud.zRotation += 8 * CGFloat(dt)
+                // rattrapée au vol
+                if phase == .combat, s.t > 0.2, mains.contains(s.noeud.position) {
+                    enMain += 1
+                    s.noeud.removeFromParent()
+                    return true
+                }
+                if s.v.dy < 0, s.noeud.position.y <= solSouris {
+                    s.noeud.position.y = solSouris
+                    s.v = .zero
+                    s.etat = .auSol
+                }
+            case .auSol:
+                // posée sur le Dock, elle se redresse et palpite : passe dessus pour la ramasser
+                let r = s.noeud.zRotation.truncatingRemainder(dividingBy: 2 * .pi)
+                s.noeud.zRotation = r - (r > .pi ? r - 2 * .pi : r) * CGFloat(min(1, dt * 14))
+                s.noeud.setScale(1 + 0.06 * sin(CGFloat(s.t) * 7))
+                if phase == .combat, abs(hx - s.noeud.position.x) < 36 * ks, hy < sol + 80 * ks {
+                    enMain += 1
+                    s.noeud.removeFromParent()
+                    return true
+                }
+            }
+            return false
+        }
+    }
+
+    /// Les armes ramassées : les curseurs chercheurs et la roue multicolore.
     private func tirer(_ dt: Double) {
         let (_, bas, _, demi) = geometrie()
         let cx = bureau.encoche.midX
@@ -592,13 +684,11 @@ final class SceneJeu: SKScene {
                 if t.t > 2.2 { t.noeud.removeFromParent(); return true }
             case .roue:
                 t.noeud.zRotation -= 12 * CGFloat(dt)
-            case .laser:
-                break
             }
             t.noeud.position.x += t.v.dx * CGFloat(dt)
             t.noeud.position.y += t.v.dy * CGFloat(dt)
             let pointe = t.noeud.position
-            // ses apps : tes tirs les cassent (les grosses en deux coups) ; la roue passe au travers
+            // ses apps : cassées (les grosses en deux coups) ; la roue passe au travers
             if phase == .combat {
                 for p in projectiles where p.casse == nil && p.t < 5.6
                     && hypot(p.noeud.position.x - pointe.x, p.noeud.position.y - pointe.y) < p.rayon + 10 * ks {
@@ -666,7 +756,7 @@ final class SceneJeu: SKScene {
         case .dehors:
             attaquer(dt)
             // trop touché, il se protège : il rentre plus tôt
-            if etatDepuis > dureeEtat || coupsCetteSortie >= 8 + 3 * colere, rayonX == nil, rayonCharge <= 0 {
+            if etatDepuis > dureeEtat || coupsCetteSortie >= 4 + colere, rayonX == nil, rayonCharge <= 0 {
                 etat = .rentre; etatDepuis = 0
             }
         case .rentre:
@@ -683,36 +773,30 @@ final class SceneJeu: SKScene {
     private func attaquer(_ dt: Double) {
         avantAttaque -= dt
         ouverture += ((avantAttaque < 0.3 ? 1 : 0.15) - ouverture) * CGFloat(min(1, dt * 10))
-        // une app du Dock arrive sur toi : à sa première colère, il attend qu'elle soit passée ; ensuite, il ne peut que
-        // te lancer une app en cloche en plus (jamais deux apps du Dock à la fois, jamais le rayon par-dessus)
-        let dockOccupe = glissadeArrive
-        guard avantAttaque <= 0, rayonX == nil, rayonCharge <= 0, !(dockOccupe && colere == 1) else { return }
-        avantAttaque = [1.35, 1.1, 0.9][colere - 1]
-        var tirages: [(Int, Double)] = [(0, 3), (1, 2)]
-        if colere >= 2 { tirages += [(2, 1.4), (3, 1.2)] }
-        if colere >= 3 { tirages += [(4, 1.1)] }
-        if dockOccupe { tirages = [(1, 1)] }
+        guard avantAttaque <= 0, rayonX == nil, rayonCharge <= 0 else { return }
+        avantAttaque = [1.25, 1.05, 0.88][colere - 1]
+        var tirages: [(Int, Double)] = [(0, 3), (1, tombes.isEmpty ? 1.6 : 4)]
+        if colere >= 2 { tirages += [(2, 1.4)] }
+        if colere >= 3 { tirages += [(3, 1.1)] }
         var r = Double.random(in: 0..<tirages.reduce(0) { $0 + $1.1 })
         var choix = 0
         for (c, w) in tirages { r -= w; if r < 0 { choix = c; break } }
         switch choix {
         case 0:
-            // une app de ton Dock sort et glisse vers toi : au ras du Dock (saute) ou à hauteur de tête (baisse-toi)
-            glissade(Bool.random() ? .rasant : .haut)
-        case 1:
-            // en cloche, droit sur toi : décale-toi
-            for n in 0..<colere {
+            // en cloche, sur toi : la première là où tu vas, les autres autour (deux apps, puis trois, puis quatre)
+            for n in 0...colere {
                 differer(Double(n) * 0.2) { [weak self] in
                     guard let self else { return }
-                    self.cloche(vers: self.hx + CGFloat.random(in: -120...120) * CGFloat(n))
+                    let vise = n == 0 ? self.hx + self.hvx * 0.7 : self.hx + CGFloat.random(in: -160...160) * self.ks
+                    self.cloche(vers: vise)
                 }
             }
+        case 1:
+            // sur ce que tu as laissé sur le Dock (un membre perdu, tes souris) : aller les chercher devient un risque
+            let x = tombes.randomElement()?.noeud.position.x
+                ?? lancees.filter { $0.etat != .monte }.randomElement().map { atterrissage($0) } ?? hx
+            cloche(vers: x)
         case 2:
-            // deux apps du Dock, du même côté, une basse puis une haute (ou l'inverse) : saute, puis baisse-toi
-            let premiere: Genre = Bool.random() ? .rasant : .haut
-            let gauche = glissade(premiere)
-            differer(1.1) { [weak self] in self?.glissade(premiere == .rasant ? .haut : .rasant, aGauche: gauche) }
-        case 3:
             // une pluie d'icônes autour de toi
             for n in 0..<(5 + 3 * colere) {
                 differer(Double(n) * 0.08) { [weak self] in
@@ -728,67 +812,6 @@ final class SceneJeu: SKScene {
             rayonCharge = 0.8
             rayonSens = hx > bureau.encoche.midX ? -1 : 1
             avantAttaque = 2.6
-        }
-    }
-
-    /// Ton Dock se retourne contre toi (idée d'Erwan, à la place des courbes) : une app du Dock tremble, noircit et ouvre
-    /// deux yeux (il la possède) ; elle sort du Dock, au ras du Dock (saute, ou écrase-la) ou à hauteur de tête
-    /// (baisse-toi), puis glisse vers toi tout le long du Dock, sa route en pointillé. Elle part d'une place loin de toi.
-    @discardableResult
-    private func glissade(_ genre: Genre, aGauche impose: Bool? = nil) -> Bool {
-        guard phase == .combat, !icones.isEmpty else { return false }
-        let rangs = Array(1...icones.count)
-        let loin = rangs.filter { abs(xDock($0) - hx) > 220 * ks && (impose == nil || (xDock($0) < hx) == impose!) }
-        let rang = loin.randomElement() ?? rangs.max { abs(xDock($0) - hx) < abs(xDock($1) - hx) }!
-        let taille = 46 * ks
-        let place = CGPoint(x: xDock(rang), y: max(taille * 0.5, sol * 0.5))
-        let h = genre == .rasant ? sol + taille * 0.5 : sol + heros.hauteur * 0.8
-        let p = lancer(genre, depuis: place, v: .zero, taille: taille)
-        p.noeud.texture = icones[rang - 1]
-        p.noeud.color = .black
-        p.vie = 1
-        p.depart = place
-        p.cote = CGPoint(x: place.x, y: h)
-        p.sens = hx > place.x ? 1 : -1
-        p.attente = [0.6, 0.5, 0.42][colere - 1]
-        // ses yeux : c'est lui, dans ton app
-        for s: CGFloat in [-1, 1] {
-            let oeil = SKShapeNode(circleOfRadius: taille * 0.1)
-            oeil.fillColor = .white
-            oeil.strokeColor = .clear
-            oeil.position = CGPoint(x: s * taille * 0.17, y: taille * 0.06)
-            let pupille = SKShapeNode(circleOfRadius: taille * 0.045)
-            pupille.fillColor = .black
-            pupille.strokeColor = .clear
-            pupille.position = CGPoint(x: p.sens * taille * 0.04, y: 0)
-            oeil.addChild(pupille)
-            oeil.alpha = 0
-            oeil.name = "oeil"
-            p.noeud.addChild(oeil)
-        }
-        let fin = p.sens > 0 ? dockMax + 60 * ks : dockMin - 60 * ks
-        let route = CGMutablePath()
-        route.move(to: p.cote)
-        route.addLine(to: CGPoint(x: fin, y: h))
-        let trace = SKShapeNode(path: route.copy(dashingWithPhase: 0, lengths: [10 * ks, 9 * ks]))
-        trace.strokeColor = .white
-        trace.lineWidth = 3 * ks
-        trace.lineCap = .round
-        trace.alpha = 0
-        trace.zPosition = 25
-        addChild(trace)
-        p.trace = trace
-        return place.x < hx
-    }
-
-    /// La vitesse d'une app qui glisse sur le Dock (elle grandit avec sa colère).
-    private var vitesseGlisse: CGFloat { (500 + 60 * CGFloat(colere)) * ks }
-
-    /// Une app du Dock qui ne t'a pas encore dépassé.
-    private var glissadeArrive: Bool {
-        projectiles.contains { p in
-            guard p.casse == nil, p.genre == .rasant || p.genre == .haut else { return false }
-            return !(p.retour && (p.noeud.position.x - hx) * p.sens > 40 * ks)
         }
     }
 
@@ -816,93 +839,37 @@ final class SceneJeu: SKScene {
 
     private func projectilesVolent(_ dt: Double) {
         let gp = 1300 * ks
-        let corpsHeros = CGRect(x: hx - 22 * ks, y: hy, width: 44 * ks, height: hauteurHeros * 0.95)
+        let corpsHeros = CGRect(x: hx - 22 * ks, y: hy, width: 44 * ks, height: heros.taille * 0.95)
         projectiles.removeAll { p in
             p.t += dt
-            // cassée par tes tirs : elle éclate
+            // cassée par une souris : elle éclate
             if let c = p.casse {
                 let c2 = c + dt
                 p.casse = c2
                 p.noeud.setScale(1 + CGFloat(c2) * 3)
                 p.noeud.alpha = max(0, 1 - CGFloat(c2 / 0.16))
-                p.trace?.alpha = 0
-                if c2 > 0.16 { p.noeud.removeFromParent(); p.trace?.removeFromParent(); return true }
+                if c2 > 0.16 { p.noeud.removeFromParent(); return true }
                 return false
             }
-            if p.genre == .cloche || p.genre == .pluie { p.noeud.colorBlendFactor = max(0, p.noeud.colorBlendFactor - CGFloat(dt) * 5) }
-            switch p.genre {
-            case .rasant, .haut:
-                let yeux = p.noeud.children.filter { $0.name == "oeil" }
-                if p.t < p.attente {
-                    // l'annonce : l'app tremble dans le Dock, noircit, ouvre les yeux ; sa route commence à s'afficher
-                    let u = CGFloat(p.t / p.attente)
-                    p.noeud.position = CGPoint(x: p.depart.x + sin(CGFloat(p.t) * 55) * 2 * ks, y: p.depart.y)
-                    p.noeud.zRotation = sin(CGFloat(p.t) * 40) * 0.12
-                    p.noeud.setScale(pasDock / 1.12 / (46 * ks) * (1 + 0.12 * u))
-                    p.noeud.colorBlendFactor = 0.55 * min(1, u * 1.6)
-                    for o in yeux { o.alpha = min(1, max(0, u * 2 - 0.4)) }
-                    p.trace?.alpha = max(0, u - 0.4) * 1.0
-                } else if p.t < p.attente + 0.3 {
-                    // elle sort du Dock, d'un bond, jusqu'à sa hauteur
-                    let u = CGFloat((p.t - p.attente) / 0.3)
-                    let e = 1 + 2.2 * pow(u - 1, 3) + 1.2 * pow(u - 1, 2)
-                    p.noeud.position = CGPoint(x: p.depart.x, y: p.depart.y + (p.cote.y - p.depart.y) * e)
-                    let base = pasDock / 1.12 / (46 * ks)
-                    p.noeud.zRotation = 0
-                    p.noeud.setScale(base + (1 - base) * min(1, u * 1.5))
-                    p.noeud.colorBlendFactor = 0.55
-                    for o in yeux { o.alpha = 1 }
-                    p.trace?.alpha = 0.6 + 0.25 * sin(u * 6)
-                } else {
-                    // elle glisse vers toi, tout le long du Dock : au ras du Dock (saute) ou à hauteur de tête (baisse-toi)
-                    p.retour = true
-                    let w = CGFloat(p.t - p.attente - 0.3)
-                    p.noeud.position.x += p.sens * vitesseGlisse * CGFloat(dt)
-                    if p.genre == .rasant {
-                        p.noeud.position.y = p.cote.y
-                        p.noeud.zRotation = -p.sens * 0.1
-                    } else {
-                        p.noeud.position.y = p.cote.y + sin(w * 9) * 4 * ks
-                        p.noeud.zRotation = sin(w * 6) * 0.1
-                    }
-                    p.trace?.alpha = max(0, (p.trace?.alpha ?? 0) - CGFloat(dt) * 1.1)
-                    // au bout du Dock, pouf
-                    if (p.sens > 0 && p.noeud.position.x > dockMax + 50 * ks) || (p.sens < 0 && p.noeud.position.x < dockMin - 50 * ks) {
-                        p.casse = 0
-                        return false
-                    }
-                    // tu lui retombes dessus : écrasée, et tu rebondis
-                    let dessus = p.noeud.position.y + p.noeud.size.height * 0.5
-                    if p.genre == .rasant, phase == .combat, !auSol, hvy < 0, abs(hx - p.noeud.position.x) < p.noeud.size.width * 0.62,
-                       hy >= p.noeud.position.y, hy <= dessus + 14 * ks {
-                        casser(p)
-                        hvy = 620 * ks
-                        return false
-                    }
-                }
-            case .cloche, .pluie:
-                p.v.dy -= gp * CGFloat(dt)
-                p.noeud.position.x += p.v.dx * CGFloat(dt)
-                p.noeud.position.y += p.v.dy * CGFloat(dt)
-                p.noeud.zRotation += p.spin * CGFloat(dt)
-                // elle rebondit sur le Dock, deux fois, puis s'efface
-                if p.noeud.position.y - p.rayon < sol, p.v.dy < 0 {
-                    p.noeud.position.y = sol + p.rayon
-                    p.rebonds += 1
-                    p.v.dy = -p.v.dy * 0.5
-                    p.v.dx *= 0.8
-                    if p.rebonds > 2 { p.t = max(p.t, 5.6) }
-                }
-                if p.t > 5.6 { p.noeud.alpha = max(0, p.noeud.alpha - CGFloat(dt) * 4) }
-                if p.t > 6 { p.noeud.removeFromParent(); return true }
+            p.noeud.colorBlendFactor = max(0, p.noeud.colorBlendFactor - CGFloat(dt) * 5)
+            p.v.dy -= gp * CGFloat(dt)
+            p.noeud.position.x += p.v.dx * CGFloat(dt)
+            p.noeud.position.y += p.v.dy * CGFloat(dt)
+            p.noeud.zRotation += p.spin * CGFloat(dt)
+            // elle rebondit sur le Dock, deux fois, puis s'efface
+            if p.noeud.position.y - p.rayon < sol, p.v.dy < 0 {
+                p.noeud.position.y = sol + p.rayon
+                p.rebonds += 1
+                p.v.dy = -p.v.dy * 0.5
+                p.v.dx *= 0.8
+                if p.rebonds > 2 { p.t = max(p.t, 5.6) }
             }
-            // les apps qui glissent touchent un peu moins large : ce qu'on a sauté de justesse est sauté
-            let marge = p.genre == .rasant || p.genre == .haut ? p.rayon * 0.35 : p.rayon * 0.5
-            if phase == .combat, p.t < 5.6, corpsHeros.insetBy(dx: -marge, dy: -marge).contains(p.noeud.position) {
+            if p.t > 5.6 { p.noeud.alpha = max(0, p.noeud.alpha - CGFloat(dt) * 4) }
+            if p.t > 6 { p.noeud.removeFromParent(); return true }
+            if phase == .combat, p.t < 5.6, corpsHeros.insetBy(dx: -p.rayon * 0.5, dy: -p.rayon * 0.5).contains(p.noeud.position) {
                 touche(depuis: p.noeud.position)
                 eclat(p.noeud.position, rouge)
                 p.noeud.removeFromParent()
-                p.trace?.removeFromParent()
                 return true
             }
             return false
@@ -954,9 +921,11 @@ final class SceneJeu: SKScene {
         let rang = Int.random(in: 1...max(1, icones.count))
         let x = max(dockMin + 40 * ks, min(dockMax - 40 * ks, xDock(rang)))
         guard abs(x - hx) > 160 * ks else { avantBonus = 1; return }
-        // un membre s'il t'en manque (une fois sur deux), sinon une arme
-        let contenu: Contenu = heros.manque && Bool.random() ? .membre
-            : .arme([Arme.eventail, .curseurs, .projecteur, .roue].randomElement()!)
+        // un membre s'il t'en manque, une souris de plus (jusqu'à 5), sinon une arme
+        let contenu: Contenu
+        if heros.manque, Double.random(in: 0...1) < 0.4 { contenu = .membre }
+        else if possedees < 5, Double.random(in: 0...1) < 0.4 { contenu = .souris }
+        else { contenu = Bool.random() ? .curseurs : .roue }
         let n = SKSpriteNode(texture: icones[(rang - 1) % max(1, icones.count)], size: CGSize(width: 46 * ks, height: 46 * ks))
         n.zPosition = 29
         let halo = SKShapeNode(circleOfRadius: 30 * ks)
@@ -973,24 +942,23 @@ final class SceneJeu: SKScene {
     private func ramasser(_ c: Contenu) {
         switch c {
         case .membre:
-            if heros.reparer() != nil {
-                dire("Un membre de rechange !", or)
-            } else {
-                ramasser(.arme(.eventail))
-            }
-        case .arme(let a):
-            // la même arme une deuxième fois : un niveau de plus
-            niveau = a == arme ? min(3, niveau + 1) : 1
-            charges = a == .roue ? (arme == .roue ? charges + 2 : 3) : 0
-            chargesMax = max(1, charges)
-            arme = a
-            armeDuree = [Arme.eventail: 12, .curseurs: 10, .projecteur: 6][a] ?? 1
+            if heros.reparer() != nil { dire("Un membre de rechange !", or) } else { ramasser(.souris) }
+        case .souris:
+            guard possedees < 5 else { ramasser(.curseurs); return }
+            possedees += 1
+            enMain += 1
+            dire("Une souris de plus !", or)
+        case .curseurs:
+            // deux fois de suite : un curseur de plus
+            niveau = arme == .curseurs ? min(3, niveau + 1) : 1
+            arme = .curseurs
             armeJusqua = temps + armeDuree
-            chaleur = 0
-            surchauffe = 0
-            let nom = [Arme.eventail: "Éventail", .curseurs: "Curseurs chercheurs", .projecteur: "Projecteur",
-                       .roue: "Roue multicolore"][a] ?? ""
-            dire(niveau > 1 ? "\(nom), niveau \(niveau) !" : "\(nom) !", or)
+            dire(niveau > 1 ? "Curseurs chercheurs, niveau \(niveau) !" : "Curseurs chercheurs !", or)
+        case .roue:
+            charges = arme == .roue ? charges + 2 : 3
+            chargesMax = charges
+            arme = .roue
+            dire("Roue multicolore !", or)
         }
     }
 
@@ -1003,35 +971,24 @@ final class SceneJeu: SKScene {
         rond.lineWidth = 1.5 * ks
         rond.position = CGPoint(x: 18 * ks, y: 18 * ks)
         rond.zPosition = 2
-        let trait = CGMutablePath()
         switch c {
         case .membre:
+            let trait = CGMutablePath()
             trait.move(to: CGPoint(x: -r * 0.5, y: 0)); trait.addLine(to: CGPoint(x: r * 0.5, y: 0))
             trait.move(to: CGPoint(x: 0, y: -r * 0.5)); trait.addLine(to: CGPoint(x: 0, y: r * 0.5))
-        case .arme(.eventail):
-            for dx: CGFloat in [-0.5, 0, 0.5] {
-                trait.move(to: CGPoint(x: 0, y: -r * 0.5)); trait.addLine(to: CGPoint(x: dx * r, y: r * 0.5))
-            }
-        case .arme(.curseurs):
-            let s = SKSpriteNode(texture: texCurseur, size: CGSize(width: r * 0.95, height: r * 1.5))
-            s.position = CGPoint(x: r * 0.1, y: 0)
-            rond.addChild(s)
-        case .arme(.projecteur):
-            let b = SKShapeNode(rect: CGRect(x: -r * 0.17, y: -r * 0.6, width: r * 0.34, height: r * 1.2), cornerRadius: r * 0.17)
-            b.fillColor = .white
-            b.strokeColor = .clear
-            rond.addChild(b)
-        case .arme(.roue):
-            rond.addChild(SKSpriteNode(texture: texRoue, size: CGSize(width: r * 1.35, height: r * 1.35)))
-        case .arme(.laser):
-            break
-        }
-        if !trait.isEmpty {
             let s = SKShapeNode(path: trait)
             s.strokeColor = .white
             s.lineWidth = 2.2 * ks
             s.lineCap = .round
             rond.addChild(s)
+        case .souris:
+            rond.addChild(SKSpriteNode(texture: texSouris, size: CGSize(width: r * 0.85, height: r * 1.4)))
+        case .curseurs:
+            let s = SKSpriteNode(texture: texCurseur, size: CGSize(width: r * 0.95, height: r * 1.5))
+            s.position = CGPoint(x: r * 0.1, y: 0)
+            rond.addChild(s)
+        case .roue:
+            rond.addChild(SKSpriteNode(texture: texRoue, size: CGSize(width: r * 1.35, height: r * 1.35)))
         }
         return rond
     }
@@ -1050,30 +1007,53 @@ final class SceneJeu: SKScene {
     private func touche(depuis p: CGPoint) {
         guard intouchable <= 0, phase == .combat else { return }
         intouchable = 1.4
-        guard let (_, n) = heros.perdre() else {
+        coupsRecus += 1
+        guard let (partie, n) = heros.perdre() else {
             perdre()
             return
         }
-        // le membre perdu tombe, et rebondit sur le Dock
+        // le membre perdu est projeté loin (de l'autre côté si le bord est trop près), retombe sur le Dock et t'y attend
         let monde = heros.racine.convert(n.position, to: self)
         n.removeFromParent()
         n.position = monde
         n.setScale(1)
         n.zPosition = 27
         addChild(n)
-        tombes.append(Tombe(n, CGVector(dx: (monde.x < p.x ? -1 : 1) * 260 * ks, dy: 520 * ks), CGFloat.random(in: -8...8)))
+        var sens: CGFloat = monde.x < p.x ? -1 : 1
+        if (sens < 0 && hx - dockMin < 400 * ks) || (sens > 0 && dockMax - hx < 400 * ks) { sens = -sens }
+        let vol: CGFloat = 0.85
+        let v = CGVector(dx: sens * CGFloat.random(in: 360...520) * ks / vol, dy: 0.5 * g * vol)
+        tombes.append(Tombe(n, partie, v, CGFloat.random(in: -8...8)))
     }
 
+    /// Les membres perdus : projetés loin, ils retombent sur le Dock et n'y restent qu'un instant (ils clignotent vite) ; passe
+    /// dessus pour les remettre (Erwan : « trouver un moyen de récupérer des membres »). Il les vise, comme tes souris.
     private func membresTombent(_ dt: Double) {
         tombes.removeAll { t in
             t.t += dt
-            t.v.dy -= g * CGFloat(dt)
-            t.noeud.position.x += t.v.dx * CGFloat(dt)
-            t.noeud.position.y += t.v.dy * CGFloat(dt)
-            t.noeud.zRotation += t.spin * CGFloat(dt)
-            if t.noeud.position.y < sol + 10, t.v.dy < 0 { t.noeud.position.y = sol + 10; t.v.dy = -t.v.dy * 0.4; t.v.dx *= 0.7; t.spin *= 0.6 }
-            if t.t > 2.2 { t.noeud.alpha -= CGFloat(dt) * 2 }
-            if t.t > 2.7 { t.noeud.removeFromParent(); return true }
+            if !t.pose {
+                t.v.dy -= g * CGFloat(dt)
+                t.noeud.position.x = max(dockMin + 20 * ks, min(dockMax - 20 * ks, t.noeud.position.x + t.v.dx * CGFloat(dt)))
+                t.noeud.position.y += t.v.dy * CGFloat(dt)
+                t.noeud.zRotation += t.spin * CGFloat(dt)
+                let bas = sol + t.noeud.size.height * 0.45
+                if t.noeud.position.y < bas, t.v.dy < 0 {
+                    t.noeud.position.y = bas
+                    t.v.dy = -t.v.dy * 0.4
+                    t.v.dx *= 0.6
+                    t.spin *= 0.5
+                    if t.v.dy < 120 * ks { t.pose = true }
+                }
+            } else if t.t > 1.9 {
+                t.noeud.alpha = Int(t.t * 10) % 2 == 0 ? 0.35 : 1
+            }
+            if phase == .combat, t.t > 0.6, abs(hx - t.noeud.position.x) < 40 * ks, hy < sol + 90 * ks, heros.remettre(t.partie) {
+                t.noeud.removeFromParent()
+                dire("Rattrapé !", or)
+                rattrapes += 1
+                return true
+            }
+            if t.t > 2.6 { t.noeud.removeFromParent(); return true }
             return false
         }
     }
@@ -1086,9 +1066,8 @@ final class SceneJeu: SKScene {
         rayonCharge = 0
         bonus?.noeud.removeFromParent()
         bonus = nil
-        for p in projectiles { p.noeud.removeFromParent(); p.trace?.removeFromParent() }
+        for p in projectiles { p.noeud.removeFromParent() }
         projectiles = []
-        faisceau.path = nil
         ecrire(titre, "Encoche libérée")
         ecrire(sousTitre, "En \(Int(temps / 60)) min \(String(format: "%02d", Int(temps) % 60)) · espace pour rejouer · échap pour quitter")
         titre.isHidden = false
@@ -1104,23 +1083,38 @@ final class SceneJeu: SKScene {
         }
     }
 
+    /// Perdu : il te met à la corbeille (Erwan : la fin, ce n'est pas « avalé »). La tête Finder file, en cloche, dans la
+    /// Corbeille du Dock (sa dernière place).
     private func perdre() {
         changer(.perdu)
         rayonX = nil
         rayonCharge = 0
-        ecrire(titre, "Avalé")
-        ecrire(sousTitre, "Il ne reste que la tête · espace pour rejouer · échap pour quitter")
+        rayon.path = nil
+        ecrire(titre, "À la corbeille")
+        ecrire(sousTitre, "Il ne restait que la tête · espace pour rejouer · échap pour quitter")
         titre.isHidden = false
         sousTitre.isHidden = false
-        // la tête Finder s'envole dans sa gueule
         if let tete = heros.morceaux[.tete] {
             let monde = heros.racine.convert(tete.position, to: self)
             tete.removeFromParent()
             tete.position = monde
+            tete.zPosition = 32
             addChild(tete)
-            let (_, _, g0, _) = geometrie()
-            tete.run(.group([.move(to: g0, duration: 0.9), .scale(to: 0.2, duration: 0.9), .rotate(byAngle: 6, duration: 0.9)]))
-            tete.run(.sequence([.wait(forDuration: 0.9), .removeFromParent()]))
+            versCorbeille = (tete, monde)
+        }
+    }
+
+    private func corbeilleAvance() {
+        guard let (tete, a) = versCorbeille else { return }
+        let u = CGFloat(min(1, phaseDepuis / 1.1))
+        let b = CGPoint(x: dockMax - pasDock * 0.5, y: max(20 * ks, sol * 0.5))
+        tete.position = CGPoint(x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u + sin(u * .pi) * 300 * ks)
+        tete.zRotation = -u * 7
+        tete.setScale(1 - 0.65 * u)
+        if u >= 1 {
+            tete.isHidden = true
+            versCorbeille = nil
+            eclat(b, .white)
         }
     }
 
@@ -1131,11 +1125,10 @@ final class SceneJeu: SKScene {
 
     /// Pour la capture : où en est la partie.
     var resume: String {
-        let courbes = projectiles.filter { $0.casse == nil && ($0.genre == .rasant || $0.genre == .haut) }.map { p in
-            "\(p.genre)·" + (p.t < p.attente ? "annonce" : (p.t < p.attente + 0.3 ? "sort" : "glisse"))
-        }
+        let parties = lancees.map { "\($0.etat)" }
         return "phase \(phase) · \(Int(temps)) s · colère \(colere) · monstre \(Int(max(0, pv))) PV (\(etat)\(gele > 0 ? ", il rame" : "")) · "
-            + "héros \(heros.restants.count) membres · arme \(arme)\(niveau > 1 ? " \(niveau)" : "") · Dock \(courbes)" + (bonus.map { " · bonus \($0.contenu)" } ?? "")
+            + "héros \(heros.restants.count) membres, \(coupsRecus) coups reçus, \(rattrapes) rattrapés\(tombes.isEmpty ? "" : " (\(tombes.count) au sol)") · souris \(enMain)/\(possedees) en main \(parties)"
+            + (arme == .souris ? "" : " · arme \(arme)") + (bonus.map { " · bonus \($0.contenu)" } ?? "")
     }
 
     // MARK: Dessin
@@ -1219,7 +1212,34 @@ final class SceneJeu: SKScene {
         barrePV.isHidden = barreFond.isHidden
     }
 
-    // MARK: Les dessins des armes
+    // MARK: Les dessins des souris et des armes
+
+    /// Une souris vue de dessus : blanche, un léger dégradé, la fente entre les deux boutons (vers l'avant, en haut).
+    private static func souris() -> SKTexture {
+        let w: CGFloat = 66, h: CGFloat = 108
+        let espace = CGColorSpace(name: CGColorSpace.sRGB)!
+        let ctx = CGContext(data: nil, width: Int(w), height: Int(h), bitsPerComponent: 8, bytesPerRow: 0,
+                            space: espace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let forme = CGPath(roundedRect: CGRect(x: 3, y: 3, width: w - 6, height: h - 6), cornerWidth: 30, cornerHeight: 36, transform: nil)
+        ctx.saveGState()
+        ctx.addPath(forme)
+        ctx.clip()
+        let degrade = CGGradient(colorsSpace: espace, colors: [CGColor(gray: 1, alpha: 1), CGColor(gray: 0.82, alpha: 1)] as CFArray,
+                                 locations: [0, 1])!
+        ctx.drawLinearGradient(degrade, start: CGPoint(x: w * 0.35, y: h), end: CGPoint(x: w * 0.65, y: 0), options: [])
+        ctx.restoreGState()
+        ctx.addPath(forme)
+        ctx.setStrokeColor(CGColor(gray: 0.55, alpha: 1))
+        ctx.setLineWidth(2.5)
+        ctx.strokePath()
+        ctx.move(to: CGPoint(x: w / 2, y: h - 4))
+        ctx.addLine(to: CGPoint(x: w / 2, y: h * 0.6))
+        ctx.setStrokeColor(CGColor(gray: 0.6, alpha: 1))
+        ctx.setLineWidth(2)
+        ctx.strokePath()
+        return SKTexture(cgImage: ctx.makeImage()!)
+    }
+
 
     /// L'angle où pointe le curseur dessiné (vers le haut, un peu à gauche).
     private static let angleCurseur = atan2(CGFloat(11), CGFloat(-5))
