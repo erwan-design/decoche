@@ -28,8 +28,8 @@ import SpriteKit
 ///   saute moins haut.
 /// - Une app de ton Dock rebondit parfois, avec une pastille rouge (comme quand elle réclame ton attention) : passe
 ///   dessus. La pastille dit ce qu'elle donne : un boost de tes curseurs (Erwan : « des boosts de notre arme ») ;
-///   curseur géant (comme quand on secoue la souris : deux fois plus fort, casse tout d'un coup), copier-coller (chaque
-///   lancer part en trois, seul l'original est à reprendre), viseur (ils vont le chercher et te reviennent seuls), roue
+///   curseur géant (comme quand on secoue la souris : deux fois plus fort, casse tout d'un coup), viseur (ils vont le
+///   chercher et te reviennent seuls ; Erwan le préfère, il a remplacé le copier-coller le 24/10), roue
 ///   multicolore (3 lancers, comme un frisbee : d'où que tu la lances, elle va le chercher ; s'il la prend, il rame),
 ///   et le bonus ++, plus rare : le curseur bazooka (2 roquettes,
 ///   5 coups chacune, casse tout autour) ; ou un curseur de plus (jusqu'à 5), ou un membre de rechange.
@@ -91,7 +91,7 @@ final class SceneJeu: SKScene {
     // MARK: Tes curseurs (Erwan : « remplacer les lasers par des souris » ; la souris, c'est son curseur)
     private enum EtatCurseur { case monte, retombe, plante, revient }
     /// Un curseur normal, ou boosté (Erwan : les bonus, c'est des boosts de notre arme, les curseurs).
-    private enum Sorte { case normal, geant, copie, viseur, roue, bazooka }
+    private enum Sorte { case normal, geant, viseur, roue, bazooka }
     private final class Curseur {
         let noeud: SKSpriteNode
         var v: CGVector
@@ -108,7 +108,7 @@ final class SceneJeu: SKScene {
     private var tailleCurseur: CGSize { CGSize(width: 21 * ks, height: 34 * ks) }
 
     // MARK: Les boosts de tes curseurs, ramassés sur le Dock
-    private enum Boost { case aucun, geant, copie, viseur, roue, bazooka }
+    private enum Boost { case aucun, geant, viseur, roue, bazooka }
     private var boost = Boost.aucun
     private var boostJusqua: Double = 0
     private var boostDuree: Double = 1
@@ -132,7 +132,7 @@ final class SceneJeu: SKScene {
     private var guet: CGFloat = 0
     private var apparition: CGFloat
     /// Sa vie, en coups de curseur.
-    private static let pvMax: Double = 52
+    private static let pvMax: Double = 58
     private var pv = SceneJeu.pvMax
     private var blesse: Double = 0
     private var coupsCetteSortie = 0
@@ -530,12 +530,6 @@ final class SceneJeu: SKScene {
             // le bonus ++ : il part lentement, accélère comme une roquette, et explose
             charges -= 1
             lancerCurseur(.bazooka, depuis: depart, CGVector(dx: v.dx * 0.5, dy: 600))
-        case .copie:
-            // ⌘C ⌘V : l'original, et deux copies en éventail (elles s'effacent après leur coup)
-            lancerCurseur(.normal, depuis: depart, v)
-            for a: CGFloat in [-0.3, 0.3] {
-                lancerCurseur(.copie, depuis: depart, CGVector(dx: v.dx + sin(a) * 1700, dy: cos(a) * 1700))
-            }
         }
     }
 
@@ -546,7 +540,6 @@ final class SceneJeu: SKScene {
         let n = SKSpriteNode(texture: s == .roue ? texRoue : texCurseur, size: taille)
         n.position = p
         n.zPosition = 28
-        if s == .copie { n.alpha = 0.55 }
         if s == .bazooka { n.color = orange; n.colorBlendFactor = 0.6 }
         addChild(n)
         let c = Curseur(n, v, s, taille)
@@ -651,18 +644,13 @@ final class SceneJeu: SKScene {
     // MARK: Tes curseurs en vol
 
     /// Un curseur rebondit (sur lui, sur une app, sur la barre des menus) et retombe sur le Dock, en `x`. Lancé avec le
-    /// viseur, il te revient tout seul ; une copie s'efface ; la roue redevient un curseur.
-    /// Rend vrai si le curseur disparaît (une copie).
-    private func retomber(_ c: Curseur, vers x: CGFloat) -> Bool {
+    /// viseur, il te revient tout seul ; la roue redevient un curseur.
+    private func retomber(_ c: Curseur, vers x: CGFloat) {
         c.t = 0
         switch c.sorte {
-        case .copie:
-            eclat(c.noeud.position, .white)
-            c.noeud.removeFromParent()
-            return true
         case .viseur:
             c.etat = .revient
-            return false
+            return
         case .roue, .bazooka:
             c.sorte = .normal
             c.taille = tailleCurseur
@@ -679,7 +667,6 @@ final class SceneJeu: SKScene {
         let duree = max(0.5, (2 * max(0, p.y - yFin) / gs).squareRoot() * 1.15)
         c.v = CGVector(dx: (cible - p.x) / duree, dy: (yFin - p.y + 0.5 * gs * duree * duree) / duree)
         c.etat = .retombe
-        return false
     }
 
     /// Le bazooka explose : toutes ses apps alentour cassées ; s'il est dans le souffle (et dehors), 5 coups d'un coup.
@@ -768,7 +755,8 @@ final class SceneJeu: SKScene {
                         && hypot($0.noeud.position.x - p.x, $0.noeud.position.y - p.y) < $0.rayon + 20 * ks }
                     if surLui || surApp || p.y > bureau.encoche.minY - 6 {
                         exploser(p, bas: bas, cx: cx, demi: demi)
-                        return retomber(c, vers: surLui ? loinDeToi() : p.x + CGFloat.random(in: -120...120) * ks)
+                        retomber(c, vers: surLui ? loinDeToi() : p.x + CGFloat.random(in: -120...120) * ks)
+                        return false
                     }
                 }
                 if phase == .combat {
@@ -779,7 +767,7 @@ final class SceneJeu: SKScene {
                         && hypot(app.noeud.position.x - p.x, app.noeud.position.y - p.y) < app.rayon + portee {
                         app.vie -= c.sorte == .geant || c.sorte == .roue ? 9 : 1
                         if app.vie <= 0 { casser(app) } else { app.noeud.colorBlendFactor = 0.85; eclat(p, .white) }
-                        if c.sorte != .roue { return retomber(c, vers: p.x + CGFloat.random(in: -120...120) * ks) }
+                        if c.sorte != .roue { retomber(c, vers: p.x + CGFloat.random(in: -120...120) * ks); return false }
                     }
                     // lui : touché s'il est dehors ; dans tous les cas, il te le renvoie loin de toi
                     if p.y >= bas + 4, abs(p.x - cx) < demi * 0.95 + (c.sorte == .geant ? 20 * ks : 0) {
@@ -793,11 +781,12 @@ final class SceneJeu: SKScene {
                         } else {
                             eclat(CGPoint(x: p.x, y: bas), .white)
                         }
-                        return retomber(c, vers: loinDeToi())
+                        retomber(c, vers: loinDeToi())
+                        return false
                     }
                 }
                 // raté : il cogne la barre des menus et retombe à peu près d'où il est parti
-                if p.y > bureau.encoche.minY - 6 { return retomber(c, vers: p.x + CGFloat.random(in: -60...60) * ks) }
+                if p.y > bureau.encoche.minY - 6 { retomber(c, vers: p.x + CGFloat.random(in: -60...60) * ks); return false }
             case .retombe:
                 c.v.dy -= gs * CGFloat(dt)
                 c.noeud.position.x += c.v.dx * CGFloat(dt)
@@ -1085,7 +1074,7 @@ final class SceneJeu: SKScene {
         else if possedes < 5, Double.random(in: 0...1) < 0.3 { contenu = .plusUn }
         else {
             // le bazooka, le bonus ++, est plus rare
-            let tirage: [(Boost, Double)] = [(.geant, 1), (.copie, 1), (.viseur, 1), (.roue, 1), (.bazooka, 0.6)]
+            let tirage: [(Boost, Double)] = [(.geant, 1), (.viseur, 1), (.roue, 1), (.bazooka, 0.6)]
             var r = Double.random(in: 0..<tirage.reduce(0) { $0 + $1.1 })
             var b = Boost.geant
             for (t, w) in tirage { r -= w; if r < 0 { b = t; break } }
@@ -1113,7 +1102,7 @@ final class SceneJeu: SKScene {
 
     /// Pour la vitrine (Vitrine.swift) : ce boost, tout de suite, comme s'il venait d'être ramassé.
     func offrir(_ nom: String) {
-        let b: Boost? = ["geant": .geant, "copie": .copie, "viseur": .viseur, "roue": .roue, "bazooka": .bazooka][nom]
+        let b: Boost? = ["geant": .geant, "viseur": .viseur, "roue": .roue, "bazooka": .bazooka][nom]
         if let b { ramasser(.boost(b)) }
     }
 
@@ -1122,7 +1111,7 @@ final class SceneJeu: SKScene {
         case .membre:
             if heros.reparer() != nil { dire("Un membre de rechange !", or) } else { ramasser(.plusUn) }
         case .plusUn:
-            guard possedes < 5 else { ramasser(.boost(.copie)); return }
+            guard possedes < 5 else { ramasser(.boost(.viseur)); return }
             possedes += 1
             enMain += 1
             dire("Un curseur de plus !", or)
@@ -1138,7 +1127,7 @@ final class SceneJeu: SKScene {
                 boostDuree = boostJusqua - temps
             }
             boost = b
-            let nom = [Boost.geant: "Curseur géant !", .copie: "Copier-coller : ×3 !", .viseur: "Viseur : ils te reviennent seuls !",
+            let nom = [Boost.geant: "Curseur géant !", .viseur: "Viseur : ils te reviennent seuls !",
                        .roue: "Roue multicolore : il va ramer !", .bazooka: "Curseur bazooka !"][b] ?? ""
             dire(nom, or, pendant: 1.5)
         }
@@ -1174,9 +1163,6 @@ final class SceneJeu: SKScene {
             rond.addChild(l)
         case .boost(.geant):
             fleche(1.9, r * 0.12, -r * 0.05, 1)
-        case .boost(.copie):
-            fleche(1.15, -r * 0.3, r * 0.15, 0.55)
-            fleche(1.15, r * 0.25, -r * 0.1, 1)
         case .boost(.viseur):
             // le curseur en croix
             trait.addEllipse(in: CGRect(x: -r * 0.42, y: -r * 0.42, width: r * 0.84, height: r * 0.84))

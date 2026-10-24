@@ -8,7 +8,7 @@ import SpriteKit
 /// menus et l'encoche dessinées. L'image sort sans texte : outils/store.swift fait la mise en page.
 ///
 ///   Decoche --vitrine f.png --fond build/vitrine/fonds/crepuscule.png [--echelle 2] [--secondes 30]
-///           [--fin 1.3] [--passif] [--boost geant|copie|viseur|roue|bazooka [--avant 2.5]]
+///           [--fin 1.3] [--passif] [--boost geant|viseur|roue|bazooka [--avant 2.5]]
 enum Vitrine {
     /// Le Dock imposé pendant la vitrine (sinon celui du Mac) : ses apps et la taille de ses icônes.
     static var apps: [String]?

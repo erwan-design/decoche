@@ -48,7 +48,7 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   deux coups). Sous tes pieds, tes curseurs : pleins en main, pâles quand ils sont partis.
 - **Le monstre** fait corps avec l'encoche (taille fixe). Il sort pour attaquer, puis se cache ; caché, il ne laisse
   qu'un liseré noir sous l'encoche, avec ses yeux (l'encoche d'un MacBook n'a pas de pixels). Trop touché, il rentre
-  plus tôt. Trois colères selon sa vie (52 coups de curseur).
+  plus tôt. Trois colères selon sa vie (58 coups de curseur).
 - **Il te balance tes apps d'en haut** : en cloche sur toi (la première là où tu vas), ou sur ce que tu as laissé sur
   le Dock (tes curseurs, un membre perdu : aller les chercher est un risque) ; une pluie d'icônes, en colonnes avec un
   trou pour passer, leurs ombres sur le Dock pour le voir venir, et rien d'autre pendant ce temps (retour d'Erwan :
@@ -64,9 +64,8 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   dessus. Tu lances toujours tes curseurs, et tu vas toujours les reprendre, mais ils changent :
   - **Curseur géant** (10 s), comme quand on secoue la souris sur Mac : deux fois plus gros, frappe 3 fois plus fort,
     casse n'importe quelle app d'un coup.
-  - **Copier-coller** (10 s, ⌘C ⌘V) : chaque lancer part en trois ; seul l'original est à reprendre, les copies
-    s'effacent après leur coup.
-  - **Viseur** (8 s) : tes curseurs vont le chercher, et te reviennent seuls dans la main.
+  - **Viseur** (8 s) : tes curseurs vont le chercher, et te reviennent seuls dans la main. Erwan le préfère : il a
+    remplacé le copier-coller (chaque lancer partait en trois), retiré du jeu le 24/10.
   - **Roue multicolore** (3 lancers) : ton curseur devient la roue d'attente, lancée comme un **frisbee** (retour
     d'Erwan) : elle part sur le côté puis revient en courbe le chercher, d'où que tu sois ; s'il la prend, il rame 3 s,
     figé dehors ; elle retombe en curseur normal.
@@ -110,9 +109,11 @@ swift build -c release
 ```
 Le robot joue, avec un temps de réaction humain (0,3 s) : il esquive, saute le rayon, va rechercher ses membres et
 ses curseurs, ramasse les bonus, lance sous le monstre. La console donne l'état (curseurs en main, coups reçus, membres
-rattrapés, boost, bonus, apps en l'air) ; `--menu` ajoute le menu d'échap à l'image. Mesures (écran 3440 × 1440, 20
-parties) : il gagne 18 fois sur 20, en 1 min 30 à 2 min 30 ; les défaites arrivent à la dernière colère. Le levier qui a
-le plus compté : une zone de touche juste (une app qui frôle ne touche pas).
+rattrapés, boost, bonus, apps en l'air) ; `--menu` ajoute le menu d'échap à l'image. Pour l'équilibre, mesurer des
+parties entières (`--fin 0.05` donne la durée du combat). Mesures (écran 3440 × 1440, 20 parties, 24/10) : il gagne 19
+fois sur 20, en 1 min 18 à 2 min 33 (médiane 1 min 45). Sans le copier-coller, le combat raccourcissait de 12 % (le
+viseur, plus souvent tiré, ramène les curseurs) : le monstre est passé de 52 à 58 coups. Le levier qui a le plus compté :
+une zone de touche juste (une app qui frôle ne touche pas).
 
 ## La marque et les visuels du store (24/10)
 
@@ -143,5 +144,5 @@ Spotlight, alerte, fenêtre du Finder).
 - **Les visuels** (`swift outils/store.swift build/vitrine store/mac/fr` → `store/mac/fr/*.png`, 2880 × 1800) : le
   bureau avec le logotype et une notification ; le héros et sa fenêtre « Infos sur Héros » ; ses curseurs et Spotlight ;
   la pluie et l'alerte « Le monstre veut te lancer 12 apps » ; une fenêtre du Finder avec quatre boosts (le viseur à la
-  place du copier-coller, demande d'Erwan) ; les deux fins (une alerte, une notification). Les sources choisies sont
+  place du copier-coller, retiré du jeu) ; les deux fins (une alerte, une notification). Les sources choisies sont
   écrites dans le script. Les bulles dorées du jeu se lisent mal sur le fond clair : le viseur est pris sur le graphite.
