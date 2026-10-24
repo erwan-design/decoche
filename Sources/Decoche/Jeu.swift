@@ -56,9 +56,10 @@ final class SceneJeu: SKScene {
     private let ks: CGFloat
 
     // MARK: Le Dock, ta base
-    private let dockMin: CGFloat
-    private let dockMax: CGFloat
-    private let pasDock: CGFloat
+    /// Le Dock (lu par la vitrine, qui le dessine dessous).
+    private(set) var dockMin: CGFloat
+    private(set) var dockMax: CGFloat
+    private(set) var pasDock: CGFloat
     private let nombreDock: Int
 
     // MARK: Le héros
@@ -210,7 +211,7 @@ final class SceneJeu: SKScene {
         heros = Heros(echelle: ks * 1.3)
         // le Dock (à peu près : le Finder, tes apps, le séparateur, les téléchargements, la corbeille)
         let reglages = UserDefaults(suiteName: "com.apple.dock")
-        let tuile = CGFloat(reglages?.double(forKey: "tilesize") ?? 0)
+        let tuile = Vitrine.tuile ?? CGFloat(reglages?.double(forKey: "tilesize") ?? 0)
         pasDock = (tuile > 0 ? tuile : 56) * 1.12
         nombreDock = Heros.iconesDuDock().count + 4
         let largeur = bureau.hautDock > 8 ? min(bureau.taille.width - 40, CGFloat(nombreDock) * pasDock) : bureau.taille.width - 40
@@ -1110,6 +1111,12 @@ final class SceneJeu: SKScene {
         bonus = Bonus(n, x, contenu)
     }
 
+    /// Pour la vitrine (Vitrine.swift) : ce boost, tout de suite, comme s'il venait d'être ramassé.
+    func offrir(_ nom: String) {
+        let b: Boost? = ["geant": .geant, "copie": .copie, "viseur": .viseur, "roue": .roue, "bazooka": .bazooka][nom]
+        if let b { ramasser(.boost(b)) }
+    }
+
     private func ramasser(_ c: Contenu) {
         switch c {
         case .membre:
@@ -1440,7 +1447,7 @@ final class SceneJeu: SKScene {
         let partis = lances.map { "\($0.etat)" }
         return "phase \(phase) · \(Int(temps)) s · colère \(colere) · monstre \(Int(max(0, pv))) PV (\(etat)\(gele > 0 ? ", il rame" : "")) · "
             + "héros \(heros.restants.count) membres, \(coupsRecus) coups reçus, \(rattrapes) rattrapés\(tombes.isEmpty ? "" : " (\(tombes.count) au sol)")"
-            + " · curseurs \(enMain)/\(possedes) en main \(partis)" + (boost == .aucun ? "" : " · boost \(boost)") + (rouesLancees > 0 ? " · roues \(rouesQuiTouchent)/\(rouesLancees)" : "") + (projectiles.contains { $0.genre == .pluie && $0.casse == nil } ? " · pluie" : "") + (bonus.map { " · bonus \($0.contenu)" } ?? "")
+            + " · curseurs \(enMain)/\(possedes) en main \(partis)" + (boost == .aucun ? "" : " · boost \(boost)") + (rouesLancees > 0 ? " · roues \(rouesQuiTouchent)/\(rouesLancees)" : "") + (projectiles.contains { $0.genre == .pluie && $0.casse == nil } ? " · pluie" : "") + (projectiles.isEmpty ? "" : " · \(projectiles.count) apps en l'air") + (bonus.map { " · bonus \($0.contenu)" } ?? "")
     }
 
     // MARK: Dessin

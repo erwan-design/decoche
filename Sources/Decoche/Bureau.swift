@@ -82,7 +82,7 @@ struct Bureau {
         return CFUUIDCreateString(nil, u) as String
     }
 
-    private static func imageFichier(_ u: URL) -> CGImage? {
+    static func imageFichier(_ u: URL) -> CGImage? {
         guard let src = CGImageSourceCreateWithURL(u as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(src, 0, nil)
     }
@@ -97,7 +97,7 @@ struct Bureau {
     }
 
     /// Cadrée comme macOS : l'image remplit l'écran, centrée, quitte à déborder.
-    private static func remplir(_ image: CGImage, _ pixels: CGSize) -> CGImage? {
+    static func remplir(_ image: CGImage, _ pixels: CGSize) -> CGImage? {
         let w = Int(pixels.width), h = Int(pixels.height)
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!,

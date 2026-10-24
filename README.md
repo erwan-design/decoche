@@ -48,7 +48,7 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   deux coups). Sous tes pieds, tes curseurs : pleins en main, pâles quand ils sont partis.
 - **Le monstre** fait corps avec l'encoche (taille fixe). Il sort pour attaquer, puis se cache ; caché, il ne laisse
   qu'un liseré noir sous l'encoche, avec ses yeux (l'encoche d'un MacBook n'a pas de pixels). Trop touché, il rentre
-  plus tôt. Trois colères selon sa vie (42 coups de curseur).
+  plus tôt. Trois colères selon sa vie (52 coups de curseur).
 - **Il te balance tes apps d'en haut** : en cloche sur toi (la première là où tu vas), ou sur ce que tu as laissé sur
   le Dock (tes curseurs, un membre perdu : aller les chercher est un risque) ; une pluie d'icônes, en colonnes avec un
   trou pour passer, leurs ombres sur le Dock pour le voir venir, et rien d'autre pendant ce temps (retour d'Erwan :
@@ -110,6 +110,29 @@ swift build -c release
 ```
 Le robot joue, avec un temps de réaction humain (0,3 s) : il esquive, saute le rayon, va rechercher ses membres et
 ses curseurs, ramasse les bonus, lance sous le monstre. La console donne l'état (curseurs en main, coups reçus, membres
-rattrapés, boost, bonus) ; `--menu` ajoute le menu d'échap à l'image. Mesures (écran 3440 × 1440, 20 parties) : il
-gagne 17 fois sur 20, en 1 min 30 à 2 min 30 ; les défaites arrivent à la dernière colère. Le levier qui a le plus compté : une zone de touche juste
-(une app qui frôle ne touche pas).
+rattrapés, boost, bonus, apps en l'air) ; `--menu` ajoute le menu d'échap à l'image. Mesures (écran 3440 × 1440, 20
+parties) : il gagne 18 fois sur 20, en 1 min 30 à 2 min 30 ; les défaites arrivent à la dernière colère. Le levier qui a
+le plus compté : une zone de touche juste (une app qui frôle ne touche pas).
+
+## La marque et les visuels du store (24/10)
+
+Tout est dans le Figma « Décoche » (https://www.figma.com/design/zhNy021c6lq2pn3J9xXVLR) : pages Projet (le game
+design), Branding, Mac App Store (les visuels à valider et les textes de la fiche), Couverture.
+
+- **Le logotype** (`swift outils/marque.swift Ressources/marque` → SVG et PNG, couleur, noir, blanc) : Rubik Black
+  (licence OFL, `Ressources/polices`), les lettres noires bordées de blanc comme le curseur du Mac ; le O, au centre du
+  mot, est le monstre (deux yeux, le nez rouge) ; l'accent du É est un curseur qu'on décoche.
+- **Les fonds d'écran de Décoche** (`swift outils/fonds.swift build/vitrine/fonds` : crépuscule, nuit, aube, en
+  5760 × 3600) : sur une image publique, pas d'Aerial ni de fond d'Apple.
+- **La vitrine** (`Vitrine.swift`) : la partie jouée par le robot sur un MacBook à encoche de 1440 × 900 pt, rendue par
+  Metal à ×2 (2880 × 1800, le format du Mac App Store) ou ×4 pour les gros plans, avec un Dock fait des apps d'Apple
+  (pas d'apps tierces sur un visuel public), la barre des menus et l'encoche dessinées :
+  ```
+  .build/release/Decoche --vitrine f.png --fond build/vitrine/fonds/crepuscule.png --echelle 4 --secondes 40
+  ```
+  `--fin 1.3 [--passif]` pour une fin, `--boost geant|copie|viseur|roue|bazooka` pour un boost ramassé juste avant.
+  Le robot joue au hasard : on lance des séries, on choisit les instants (l'assemblage du héros, lui, est toujours le
+  même).
+- **Les visuels** (`swift outils/store.swift build/vitrine store/mac/fr` → `store/mac/fr/*.png`, 2880 × 1800) : six
+  mises en page différentes (plein cadre avec le logotype, gros plan du héros, colonne des curseurs, pluie d'apps,
+  mosaïque des boosts, diptyque des fins), titres en Rubik Black. Les sources choisies sont écrites dans le script.

@@ -18,6 +18,7 @@ import SpriteKit
 ///   Decoche --capture f.png [--secondes 30]       une image de la partie jouée par le robot, sans rien afficher
 ///           [--menu]                              … avec le menu d'échap par-dessus
 ///           [--fin 1.2] [--passif]                … 1,2 s après la fin de la partie (passif : le robot ne fait rien)
+///   Decoche --vitrine f.png --fond …              une image pour le store, sur un MacBook à encoche (Vitrine.swift)
 final class FenetreBureau: NSWindow {
     override var canBecomeKey: Bool { true }
 }
@@ -34,6 +35,11 @@ final class Appli: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--vitrine"), i + 1 < args.count {
+            Vitrine.capturer(vers: args[i + 1])
+            NSApp.terminate(nil)
+            return
+        }
         if let i = args.firstIndex(of: "--capture"), i + 1 < args.count {
             let s = args.firstIndex(of: "--secondes").flatMap { Double(args[$0 + 1]) } ?? 20
             capturer(vers: args[i + 1], apres: s)

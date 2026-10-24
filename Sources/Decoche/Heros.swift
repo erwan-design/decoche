@@ -141,8 +141,11 @@ final class Heros {
 
     // MARK: Les icônes
 
-    /// Les apps du Dock, dans l'ordre (sans le Finder) ; à défaut, quelques apps du système.
+    /// Les apps du Dock, dans l'ordre (sans le Finder) ; à défaut, quelques apps du système ; celles d'Apple en vitrine.
     static func iconesDuDock() -> [(String, NSImage)] {
+        if let apps = Vitrine.apps {
+            return apps.map { (URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent, NSWorkspace.shared.icon(forFile: $0)) }
+        }
         let d = UserDefaults(suiteName: "com.apple.dock")
         let apps = (d?.array(forKey: "persistent-apps") as? [[String: Any]]) ?? []
         var res: [(String, NSImage)] = []
