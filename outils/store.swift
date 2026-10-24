@@ -181,7 +181,7 @@ func boosts() {
 /// 6. Diptyque : les deux fins.
 func fins() {
     let ctx = toile()
-    ctx.draw(region(image("x4/d1.4.png"), 920, 0, 360, 450), in: CGRect(x: 0, y: 0, width: W / 2, height: H))
+    ctx.draw(region(image("x4b/d-dock-1.4.png"), 920, 0, 360, 450), in: CGRect(x: 0, y: 0, width: W / 2, height: H))
     ctx.draw(region(image("x4/v1.6.png"), 560, 0, 360, 450), in: CGRect(x: W / 2, y: 0, width: W / 2, height: H))
     ctx.setFillColor(couleur(0xFFFFFF, 0.9))
     ctx.fill(CGRect(x: W / 2 - 3, y: 0, width: 6, height: H))

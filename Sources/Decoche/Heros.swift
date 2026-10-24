@@ -170,6 +170,16 @@ final class Heros {
         NSWorkspace.shared.icon(forFile: "/System/Library/CoreServices/Finder.app")
     }
 
+    /// La Corbeille telle que le Dock la dessine (ses images, dans Dock.app), vide ou pleine, en sombre si le style des
+    /// icônes du système est « Sombre ». NSImage.trashEmptyName suit l'apparence de l'app (sombre en mode sombre) : ce
+    /// n'était pas celle du Dock, et à la défaite on voyait une deuxième Corbeille se soulever (24/10).
+    static func corbeille(pleine: Bool) -> NSImage {
+        let style = UserDefaults.standard.string(forKey: "AppleIconAppearanceTheme") ?? ""
+        let nom = "s-trash\(pleine ? "full" : "empty")\(style.contains("Dark") ? "2" : "")@2x.png"
+        return NSImage(contentsOfFile: "/System/Library/CoreServices/Dock.app/Contents/Resources/" + nom)
+            ?? NSImage(named: pleine ? NSImage.trashFullName : NSImage.trashEmptyName) ?? NSImage(size: NSSize(width: 64, height: 64))
+    }
+
     static func image(_ i: NSImage, _ pixels: CGFloat) -> CGImage {
         var r = CGRect(x: 0, y: 0, width: pixels, height: pixels)
         if let c = i.cgImage(forProposedRect: &r, context: nil, hints: nil) { return c }

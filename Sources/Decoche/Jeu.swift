@@ -150,8 +150,8 @@ final class SceneJeu: SKScene {
     private var versCorbeille: (SKSpriteNode, CGPoint)?
     // la fin perdue : la Corbeille du Dock, ses textures vide et pleine, les boules de papier
     private let corbeille = SKSpriteNode()
-    private let texCorbeille = SceneJeu.icone(NSImage.trashEmptyName)
-    private let texCorbeillePleine = SceneJeu.icone(NSImage.trashFullName)
+    private let texCorbeille = SKTexture(cgImage: Heros.image(Heros.corbeille(pleine: false), 256))
+    private let texCorbeillePleine = SKTexture(cgImage: Heros.image(Heros.corbeille(pleine: true), 256))
     private var papiers: [(SKShapeNode, CGVector, Double)] = []
     // la fin gagnée : son corps qui tombe de l'encoche
     private var chute: SKShapeNode?
@@ -1542,12 +1542,6 @@ final class SceneJeu: SKScene {
     }
 
     // MARK: Les dessins des curseurs
-
-    /// Une icône du système (la Corbeille vide ou pleine), en texture.
-    private static func icone(_ nom: NSImage.Name) -> SKTexture {
-        let image = NSImage(named: nom) ?? NSImage(size: NSSize(width: 64, height: 64))
-        return SKTexture(cgImage: Heros.image(image, 128))
-    }
 
     static func croixChemin(_ r: CGFloat) -> CGPath {
         let p = CGMutablePath()

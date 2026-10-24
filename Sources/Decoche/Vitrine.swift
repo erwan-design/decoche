@@ -167,10 +167,7 @@ enum Vitrine {
         let telechargements = NSWorkspace.shared.icon(forFile: FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Downloads").path)
         var icones: [NSImage?] = [Heros.finder()] + apps + [nil, telechargements]
-        if scene.phase != .perdu {
-            icones.append(NSImage(contentsOfFile: "/System/Library/CoreServices/Dock.app/Contents/Resources/s-trashempty@2x.png")
-                          ?? NSImage(named: NSImage.trashEmptyName))
-        }
+        if scene.phase != .perdu { icones.append(Heros.corbeille(pleine: false)) }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
         for (rang, icone) in icones.enumerated() {
