@@ -50,7 +50,7 @@ final class Appli: NSObject, NSApplicationDelegate {
         }
         installerMenu()
         let ecran = NSScreen.main ?? NSScreen.screens[0]
-        let bureau = Bureau.charger(ecran)
+        let bureau = Bureau.charger(ecran, avecFond: false)
         self.bureau = bureau
 
         // le jeu : au-dessus de tout ; la souris passe au travers (sauf menu ouvert)
@@ -277,7 +277,7 @@ final class Appli: NSObject, NSApplicationDelegate {
 
     private func capturer(vers chemin: String, apres secondes: Double) {
         let ecran = NSScreen.main ?? NSScreen.screens[0]
-        let bureau = Bureau.charger(ecran)
+        let bureau = Bureau.charger(ecran, avecFond: true)
         let scene = SceneJeu(bureau: bureau)
         scene.robot = true
         let cadre = CGRect(origin: .zero, size: bureau.taille)

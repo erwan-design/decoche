@@ -1,8 +1,8 @@
 import AppKit
 import AVFoundation
 
-/// Le vrai bureau du Mac : l'écran, son encoche (ou celle qu'on lui fabrique), le haut du Dock, et l'image exacte
-/// du fond d'écran (celle que le système affiche, même un Aerial).
+/// Le vrai bureau du Mac : l'écran, son encoche (ou celle qu'on lui fabrique), le haut du Dock, et, pour les captures,
+/// l'image exacte du fond d'écran (celle que le système affiche, même un Aerial).
 struct Bureau {
     let ecran: NSScreen
     /// En points, origine en bas à gauche de l'écran (comme SpriteKit).
@@ -13,10 +13,13 @@ struct Bureau {
     /// Le haut du Dock (0 s'il est masqué ou sur le côté) et la hauteur de la barre des menus.
     let hautDock: CGFloat
     let barreMenus: CGFloat
-    /// Le fond d'écran, à la taille de l'écran en pixels, cadré comme macOS (« Remplir l'écran »).
+    /// Le fond d'écran, à la taille de l'écran en pixels, cadré comme macOS (« Remplir l'écran ») ; seulement pour les
+    /// captures : en jeu, le vrai bureau est sous la fenêtre transparente, une image d'un pixel suffit.
     let fond: CGImage
 
-    static func charger(_ ecran: NSScreen) -> Bureau {
+    /// `avecFond` : lire le fond d'écran (les captures). Le jeu ne le lit pas (24/10) : c'était du travail pour rien au
+    /// lancement (une image extraite d'une vidéo Aerial), et une lecture que le bac à sable de l'App Store refuserait.
+    static func charger(_ ecran: NSScreen, avecFond: Bool) -> Bureau {
         let f = ecran.frame
         let v = ecran.visibleFrame
         let barre = max(24, f.maxY - v.maxY)
@@ -35,7 +38,8 @@ struct Bureau {
         }
         let dock = v.minY - f.minY
         let pixels = CGSize(width: f.width * ecran.backingScaleFactor, height: f.height * ecran.backingScaleFactor)
-        let image = Bureau.imageDuFond(ecran).flatMap { Bureau.remplir($0, pixels) } ?? Bureau.fondDeSecours(pixels)
+        let image = avecFond ? Bureau.imageDuFond(ecran).flatMap { Bureau.remplir($0, pixels) } ?? Bureau.fondDeSecours(pixels)
+            : Bureau.fondDeSecours(CGSize(width: 1, height: 1))
         return Bureau(ecran: ecran, taille: f.size, encoche: encoche, vraie: vraie, hautDock: dock, barreMenus: barre,
                       fond: image)
     }
