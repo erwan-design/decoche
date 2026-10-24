@@ -14,7 +14,7 @@ import SpriteKit
 /// Game design :
 /// - Le Dock est ta base : tu ne te déplaces que dessus (← → ou Q D), tu sautes (↑ ou Z), tu lances un curseur (espace) ;
 ///   un mini menu au lancement (Jouer), à la fin (Rejouer), et sur échap (Reprendre).
-/// - Les bonus ont leur halo doré ; les halos rouge (ses apps) et vert (tes membres) ont été essayés puis retirés
+/// - Les bonus ont leur halo bleu système (doré jusqu’au 24/10, flou) ; les halos rouge (ses apps) et vert (tes membres) ont été essayés puis retirés
 ///   (Erwan : « j'aime pas du tout, c'était mieux avant »).
 /// - Tes curseurs (Erwan : « remplacer les lasers par des souris » ; la souris, c'est son curseur, la flèche) : 3 au
 ///   départ ; lancé, un curseur file pointe devant ; s'il le touche, il te le renvoie loin de toi : il se plante dans le
@@ -81,7 +81,7 @@ final class SceneJeu: SKScene {
         var spin: CGFloat
         var t: Double = 0
         var pose = false
-        /// Posé : le halo doré des bonus (à reprendre), l'anneau qui se vide (le temps qu'il reste), le fil en pointillés
+        /// Posé : le halo bleu des bonus (à reprendre), l'anneau qui se vide (le temps qu'il reste), le fil en pointillés
         /// jusqu'à sa place vide sur le héros (Erwan : « on distingue mal que l'on peut récupérer un membre »).
         let halo = SKShapeNode(), anneau = SKShapeNode(), fil = SKShapeNode()
         init(_ n: SKSpriteNode, _ p: Heros.Partie, _ v: CGVector, _ s: CGFloat) { noeud = n; partie = p; self.v = v; spin = s }
@@ -119,7 +119,9 @@ final class SceneJeu: SKScene {
     private var aRendre = 0
     private let dureeExtra = 15.0
     private var icCurseurs: [SKSpriteNode] = []
-    private var tailleCurseur: CGSize { CGSize(width: 21 * ks, height: 34 * ks) }
+    /// Réduit d'un quart (Erwan, 24/10 : « diminuer un peu la taille des curseurs ») ; la touche ne bouge presque pas :
+    /// elle se juge à la pointe, avec une portée fixe.
+    private var tailleCurseur: CGSize { CGSize(width: 16 * ks, height: 26 * ks) }
 
     // MARK: Les boosts de tes curseurs, ramassés sur le Dock
     private enum Boost { case aucun, geant, viseur, roue, bazooka }
@@ -177,6 +179,19 @@ final class SceneJeu: SKScene {
     private var agonie: Double = 0
     /// Son corps tombé : les vitesses de ses déformations (de la gélatine), et ses derniers soubresauts.
     private var mouX: CGFloat = 0, mouY: CGFloat = 0, soubresauts = 0
+    /// Son corps sur le Dock (Erwan, 24/10 : « ça devrait être davantage gélatineux, là on dirait une brique ») : plus un
+    /// corps rigide aplati et penché, une flaque de gélatine posée à plat qui garde son volume : écrasée au choc, elle
+    /// remonte, ondule, se tasse d'un côté et s'étale en fondant.
+    private struct Flaque {
+        /// Sa demi-largeur, et sa vitesse ; sa hauteur s'en déduit (l'aire est gardée).
+        var l: CGFloat, lV: CGFloat
+        /// Où est son sommet, de -1 (à gauche) à 1 (à droite).
+        var sommet: CGFloat, sommetV: CGFloat = 0
+        /// Une onde qui court sur son dos.
+        var ride: CGFloat = 0, rideV: CGFloat
+        let aire: CGFloat, l0: CGFloat, cote: CGFloat
+    }
+    private var flaque: Flaque?
     private var rayonCharge: Double = 0
     private var gele: Double = 0
     private let roueTete = SKSpriteNode()
@@ -241,6 +256,9 @@ final class SceneJeu: SKScene {
     private let rouge = NSColor(srgbRed: 1, green: 0.30, blue: 0.24, alpha: 1)
     private let or = NSColor(srgbRed: 1, green: 0.8, blue: 0.25, alpha: 1)
     private let orange = NSColor(srgbRed: 1, green: 0.48, blue: 0.12, alpha: 1)
+    /// Le bleu du système (systemBlue, sombre : #0A84FF) : ce qui est à reprendre, les bonus et le membre perdu (Erwan,
+    /// 24/10 : le cercle des bonus « blury », « je testerais bien en bleu couleur OS »).
+    private let bleu = NSColor(srgbRed: 10 / 255, green: 132 / 255, blue: 1, alpha: 1)
 
     /// `accueil` : la partie attend « Jouer » (le monstre guette déjà) ; sinon elle commence aussitôt (Rejouer, captures).
     init(bureau: Bureau, accueil: Bool = false) {
@@ -1173,16 +1191,21 @@ final class SceneJeu: SKScene {
         if case .membre = contenu { n = membreBonus() } else { n = curseurBonus(contenu) }
         n.zPosition = 29
         let rh = max(30 * ks, hypot(n.size.width, n.size.height) * 0.5 + 6 * ks)
+        // net, sans lueur ; bordé de sombre pour se lire sur tous les fonds (un bleu sur un bureau bleu)
         let halo = SKShapeNode(circleOfRadius: rh)
-        halo.strokeColor = or
-        halo.lineWidth = 2.5
-        halo.glowWidth = 4
+        halo.strokeColor = bleu
+        halo.lineWidth = 3 * ks
         halo.zPosition = -1
+        let bordure = SKShapeNode(circleOfRadius: rh)
+        bordure.strokeColor = NSColor(white: 0, alpha: 0.22)
+        bordure.lineWidth = 5 * ks
+        bordure.zPosition = -0.1
+        halo.addChild(bordure)
         n.addChild(halo)
         let rt = rh + 7 * ks
         let tourne = SKShapeNode(path: CGPath(ellipseIn: CGRect(x: -rt, y: -rt, width: 2 * rt, height: 2 * rt), transform: nil)
             .copy(dashingWithPhase: 0, lengths: [7 * ks, 6 * ks]))
-        tourne.strokeColor = or
+        tourne.strokeColor = bleu
         tourne.lineWidth = 2 * ks
         tourne.zPosition = -1
         tourne.name = "tourne"
@@ -1272,7 +1295,8 @@ final class SceneJeu: SKScene {
     /// Un bonus pour tes curseurs : le curseur tel que le boost le rend (géant, dans un viseur, la roue, le bazooka en
     /// feu), ou un curseur de plus avec son « +1 ». Le nœud a la taille du dessin (pour les rebonds sur le Dock).
     private func curseurBonus(_ c: Contenu) -> SKSpriteNode {
-        let base = tailleCurseur
+        // l'ancienne taille des curseurs : un bonus est une enseigne, il doit se lire de loin
+        let base = CGSize(width: 21 * ks, height: 34 * ks)
         func curseur(_ k: CGFloat) -> SKSpriteNode {
             SKSpriteNode(texture: texCurseur, size: CGSize(width: base.width * k, height: base.height * k))
         }
@@ -1424,7 +1448,7 @@ final class SceneJeu: SKScene {
         }
     }
 
-    /// Un membre perdu, dès qu'il est projeté : le halo doré des bonus, l'anneau du temps qu'il reste, le fil jusqu'à sa
+    /// Un membre perdu, dès qu'il est projeté : le halo bleu des bonus, l'anneau du temps qu'il reste, le fil jusqu'à sa
     /// place vide.
     private func signalerMembre(_ t: Tombe) {
         let p = t.noeud.position
@@ -1433,15 +1457,14 @@ final class SceneJeu: SKScene {
             let tirets = CGPath(ellipseIn: CGRect(x: -r - 7 * ks, y: -r - 7 * ks, width: 2 * r + 14 * ks, height: 2 * r + 14 * ks), transform: nil)
                 .copy(dashingWithPhase: 0, lengths: [7 * ks, 6 * ks])
             t.halo.path = tirets
-            t.halo.strokeColor = or
+            t.halo.strokeColor = bleu
             t.halo.lineWidth = 2 * ks
             t.halo.zPosition = 26
-            t.anneau.strokeColor = or
+            t.anneau.strokeColor = bleu
             t.anneau.lineWidth = 3 * ks
             t.anneau.lineCap = .round
-            t.anneau.glowWidth = 3
             t.anneau.zPosition = 26
-            t.fil.lineWidth = 2.5 * ks
+            t.fil.lineWidth = 1.5 * ks
             t.fil.lineCap = .round
             t.fil.zPosition = 25
             for n in [t.fil, t.halo, t.anneau] { addChild(n) }
@@ -1454,25 +1477,26 @@ final class SceneJeu: SKScene {
         arc.addArc(center: .zero, radius: r, startAngle: .pi / 2, endAngle: .pi / 2 - reste * 2 * .pi, clockwise: true)
         t.anneau.path = arc
         t.anneau.position = p
-        // le fil, de sa place vide sur le héros jusqu'à lui (blanc, bordé de sombre pour tous les bureaux)
+        // le fil, de sa place vide sur le héros jusqu'à lui (blanc, bordé de sombre pour tous les bureaux) ; discret
+        // (Erwan, 24/10 : « plus transparent, discret ») : fin, pâle, un pouls lent ; le halo et l'anneau font le signal
         if let place = heros.placeVide(t.partie, dans: self) {
             let l = CGMutablePath()
             l.move(to: place)
             l.addQuadCurve(to: p, control: CGPoint(x: (place.x + p.x) / 2, y: max(place.y, p.y) + 40 * ks))
-            let tirets = l.copy(dashingWithPhase: CGFloat(-temps * 40), lengths: [8 * ks, 7 * ks])
+            let tirets = l.copy(dashingWithPhase: CGFloat(-temps * 30), lengths: [5 * ks, 7 * ks])
             t.fil.path = tirets
-            t.fil.strokeColor = NSColor(white: 1, alpha: 0.85)
+            t.fil.strokeColor = NSColor(white: 1, alpha: 0.7)
             t.fil.glowWidth = 0
             if t.fil.children.isEmpty {
                 let ombre = SKShapeNode()
-                ombre.lineWidth = 5 * ks
+                ombre.lineWidth = 3 * ks
                 ombre.lineCap = .round
-                ombre.strokeColor = NSColor(white: 0, alpha: 0.35)
+                ombre.strokeColor = NSColor(white: 0, alpha: 0.18)
                 ombre.zPosition = -0.1
                 t.fil.addChild(ombre)
             }
             (t.fil.children.first as? SKShapeNode)?.path = tirets
-            t.fil.alpha = 0.55 + 0.45 * abs(sin(CGFloat(t.t) * 4))
+            t.fil.alpha = 0.3 + 0.15 * abs(sin(CGFloat(t.t) * 2.5))
         } else {
             t.fil.path = nil
         }
@@ -1560,6 +1584,7 @@ final class SceneJeu: SKScene {
                 oeil.strokeColor = .clear
                 oeil.position = CGPoint(x: sgn * demi * 0.4, y: h * 0.1)
                 oeil.addChild(SceneJeu.croix(r * 0.55, 2.4 * ks))
+                oeil.name = "oeil"
                 corpsLibre.addChild(oeil)
             }
             // la bouche, restée entrouverte
@@ -1567,11 +1592,12 @@ final class SceneJeu: SKScene {
             bouche.fillColor = rouge
             bouche.strokeColor = .clear
             bouche.position = CGPoint(x: 0, y: -h * 0.16)
+            bouche.name = "bouche"
             corpsLibre.addChild(bouche)
             corpsLibre.xScale = demi / w
             corpsLibre.yScale = hb / h
             corpsLibre.position = CGPoint(x: n.midX + penche, y: bas + hb * 0.5)
-            corpsLibre.userData = ["demi": h * 0.5]
+            corpsLibre.userData = ["demi": h * 0.5, "w": w]
             addChild(corpsLibre)
             chute = corpsLibre
             chuteV = -80 * ks
@@ -1581,19 +1607,24 @@ final class SceneJeu: SKScene {
             return
         }
         let t = CGFloat(min(dt, 1 / 30))
-        if let f = chuteFin {
-            // KO sur le Dock : il fond lentement, de travers, et ne bouge plus ; deux derniers soubresauts
-            let demiH = (c.userData?["demi"] as? CGFloat) ?? 30 * ks
+        if let f = chuteFin, var fl = flaque {
+            // KO sur le Dock : une flaque de gélatine qui ondule, se tasse d'un côté et fond ; deux derniers soubresauts
+            // (il se contracte d'un coup, donc remonte)
             let ko = temps - f
-            if soubresauts == 0, ko > 1.0 { soubresauts = 1; mouY += 2.4; mouX -= 1.2 }
-            if soubresauts == 1, ko > 2.1 { soubresauts = 2; mouY += 1.3; mouX -= 0.6 }
-            mouX += (35 * (1.24 - c.xScale) - 6 * mouX) * t
-            mouY += (35 * (0.64 - c.yScale) - 6 * mouY) * t
-            c.xScale += mouX * t
-            c.yScale += mouY * t
-            let repos: CGFloat = c.zRotation >= 0 ? 0.16 : -0.16
-            c.zRotation += (repos - c.zRotation) * min(1, t * 3)
-            c.position.y = sol + demiH * c.yScale
+            if soubresauts == 0, ko > 1.4 { soubresauts = 1; fl.lV -= 1.5 * fl.l0; fl.rideV += 3 }
+            if soubresauts == 1, ko > 2.6 { soubresauts = 2; fl.lV -= 0.8 * fl.l0; fl.rideV -= 2 }
+            // il fond : il s'étale doucement, 5 s durant
+            let fonte = CGFloat(min(1, ko / 5))
+            let cible = fl.l0 * (1 + 0.2 * fonte * (2 - fonte))
+            // des ressorts mous : il dépasse, revient, ondule plusieurs fois avant de se poser
+            fl.lV += (55 * (cible - fl.l) - 4 * fl.lV) * t
+            fl.l += fl.lV * t
+            fl.sommetV += (35 * (fl.cote * 0.3 - fl.sommet) - 3.5 * fl.sommetV) * t
+            fl.sommet += fl.sommetV * t
+            fl.rideV += (90 * -fl.ride - 3 * fl.rideV) * t
+            fl.ride += fl.rideV * t
+            flaque = fl
+            dessinerFlaque(c, fl, fonte)
             return
         }
         let demiH = (c.userData?["demi"] as? CGFloat) ?? 30 * ks
@@ -1619,13 +1650,84 @@ final class SceneJeu: SKScene {
             // il retombe pour de bon et recrache tes apps ; il restera là
             chuteFin = temps
             chuteV = 0
-            c.zRotation = atan2(sin(c.zRotation), cos(c.zRotation))
             eclat(c.position, .white, rayon: 40 * ks, epaisseur: 3 * ks)
             for _ in 0..<12 {
                 lancer(.pluie, depuis: c.position, v: CGVector(dx: CGFloat.random(in: -520...520) * ks, dy: CGFloat.random(in: 420...900) * ks),
                        taille: 40 * ks).t = 1
             }
+            // il devient une flaque : posée à plat, sa base sur le Dock ; le choc l'étale d'un coup, il se tassera du
+            // côté où il penchait
+            let rot = atan2(sin(c.zRotation), cos(c.zRotation))
+            let w = (c.userData?["w"] as? CGFloat) ?? 60 * ks
+            let l0 = w * 1.15
+            flaque = Flaque(l: l0 * 1.1, lV: 3 * l0, sommet: max(-0.5, min(0.5, -rot * 1.5)), rideV: 4,
+                            aire: l0 * demiH * 2 * 0.72, l0: l0, cote: rot >= 0 ? -1 : 1)
+            c.zRotation = 0
+            c.xScale = 1
+            c.yScale = 1
+            c.position.y = sol - 1.5 * ks
+            if let fl = flaque { dessinerFlaque(c, fl, 0) }
         }
+    }
+
+    /// La flaque : sa base colle au Dock ; un dos bombé aux bords ronds, dont le sommet glisse du côté où il se tasse ;
+    /// un pied qui s'étale quand il fond ; les yeux en croix et la bouche suivent son dos ; un reflet, comme sur une
+    /// gelée.
+    private func dessinerFlaque(_ c: SKShapeNode, _ fl: Flaque, _ fonte: CGFloat) {
+        let l = max(fl.l, fl.l0 * 0.55)
+        let h = fl.aire / l
+        let pied = 0.14 * fonte
+        let u0 = max(-0.55, min(0.55, fl.sommet))
+        // sa hauteur en u (de -1 à 1) : un dôme aux bords ronds, son sommet en u0, l'onde qui le parcourt
+        func dos(_ u: CGFloat) -> CGFloat {
+            let s = u < u0 ? (u - u0) / (1 + u0) : (u - u0) / (1 - u0)
+            return h * pow(max(0, 1 - s * s), 0.5) * (1 + fl.ride * 0.16 * sin(.pi * (u + 1) * 1.5))
+        }
+        let bord: CGFloat = 0.96
+        let chemin = CGMutablePath()
+        chemin.move(to: CGPoint(x: -l * (1 + pied), y: 0))
+        chemin.addQuadCurve(to: CGPoint(x: -bord * l, y: dos(-bord)), control: CGPoint(x: -l * 1.03, y: 0))
+        for i in 1...40 {
+            let u = -bord + 2 * bord * CGFloat(i) / 40
+            chemin.addLine(to: CGPoint(x: u * l, y: dos(u)))
+        }
+        chemin.addQuadCurve(to: CGPoint(x: l * (1 + pied), y: 0), control: CGPoint(x: l * 1.03, y: 0))
+        chemin.closeSubpath()
+        c.path = chemin
+        // les yeux, de part et d'autre du sommet, à mi-hauteur, penchés comme son dos ; ils s'affaissent un peu
+        func pente(_ u: CGFloat) -> CGFloat { atan2(dos(u + 0.05) - dos(u - 0.05), 0.1 * l) }
+        for (i, oeil) in c.children.filter({ $0.name == "oeil" }).enumerated() {
+            let u = u0 * 0.6 + (i == 0 ? -0.34 : 0.34)
+            oeil.position = CGPoint(x: u * l, y: dos(u) * 0.58)
+            oeil.zRotation = pente(u) * 0.7
+            oeil.xScale = 1.3
+            oeil.yScale = 1.15
+        }
+        if let bouche = c.childNode(withName: "bouche") {
+            let u = u0 * 0.6 + 0.04
+            bouche.position = CGPoint(x: u * l, y: dos(u) * 0.27)
+            bouche.zRotation = pente(u) * 0.7
+            bouche.xScale = 0.8
+            bouche.yScale = 0.75
+        }
+        // le reflet : un trait clair le long de son dos, du côté de la lumière
+        let reflet = (c.childNode(withName: "reflet") as? SKShapeNode) ?? {
+            let r = SKShapeNode()
+            r.name = "reflet"
+            r.strokeColor = NSColor(white: 1, alpha: 0.2)
+            r.lineWidth = 3.5 * ks
+            r.lineCap = .round
+            r.zPosition = 0.5
+            c.addChild(r)
+            return r
+        }()
+        let trait = CGMutablePath()
+        for i in 0...12 {
+            let u = u0 - 0.62 + 0.4 * CGFloat(i) / 12
+            let p = CGPoint(x: u * l * 0.9, y: dos(u) * 0.84)
+            if i == 0 { trait.move(to: p) } else { trait.addLine(to: p) }
+        }
+        reflet.path = trait
     }
 
     /// Perdu : il te met à la corbeille (Erwan : la fin, ce n'est pas « avalé »). La tête Finder file, en cloche, dans la

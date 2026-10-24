@@ -29,8 +29,11 @@ Tes apps sont masquées au lancement (le bureau est dégagé) et reviennent quan
   l'accueil et à la fin (← → ou la souris), retenu d'une partie à l'autre (`Difficulte.swift`). Facile : 38 coups,
   attaques plus espacées, laser chargé 1,2 s, bonus plus souvent ; Normal : 50 coups ; Difficile : 55 coups, attaques
   plus serrées, laser chargé 0,6 s, bonus plus rares.
-- **Les bonus** ont leur halo doré (un anneau qui tourne). Les halos rouge (ses apps) et vert (tes membres perdus),
-  essayés pour mieux les distinguer, ont été retirés : « j'aime pas du tout, c'était mieux avant ».
+- **Les bonus** ont leur halo bleu, le bleu du système (un anneau net, bordé de sombre pour se lire sur tous les
+  fonds, et un anneau en pointillés qui tourne) : il était doré et flou jusqu'au 24/10 (Erwan : « blury », « je
+  testerais bien en bleu couleur OS »). Le membre perdu, qui est aussi « à reprendre », a le même. Les halos rouge (ses
+  apps) et vert (tes membres perdus), essayés pour mieux les distinguer, ont été retirés : « j'aime pas du tout, c'était
+  mieux avant ».
 - **Le jeu ne bloque jamais le Mac** (Erwan s'est retrouvé coincé le 24/10) : si tu cliques ailleurs, il s'efface,
   se met en pause sur son menu et te rend tes apps ; un clic sur Décoche dans le Dock le ramène. Et la sortie ne dépend
   plus de la fin d'un fondu (qui n'arrive jamais quand l'app est en arrière-plan : la cause du blocage).
@@ -49,7 +52,9 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   renvoie **loin de toi** : il se plante dans le Dock par la pointe ; rattrape-le au vol ou va le reprendre. Les
   mains vides, tu ne lances plus rien. C'est la réponse au « si on spam au milieu, même problème » : impossible de
   rester dessous à tirer sans arrêt, il faut courir après ses curseurs. Ils cassent aussi ses apps (les grosses en
-  deux coups). Sous tes pieds, tes curseurs : pleins en main, pâles quand ils sont partis.
+  deux coups). Sous tes pieds, tes curseurs : pleins en main, pâles quand ils sont partis. Ils ont rapetissé d'un
+  quart le 24/10 (Erwan : « diminuer un peu la taille des curseurs ») ; la touche se juge à la pointe, avec une portée
+  fixe, donc l'équilibre n'a pas bougé (15/15 en 1 min 53) ; les bonus gardent l'ancienne taille, pour se lire de loin.
 - **Le monstre** fait corps avec l'encoche (taille fixe). Il sort pour attaquer, puis se cache ; caché, il ne laisse
   qu'un liseré noir sous l'encoche, avec ses yeux (l'encoche d'un MacBook n'a pas de pixels). Trop touché, il rentre
   plus tôt. Trois colères selon sa vie (50 coups de curseur en normal). Il est vivant (Erwan : « plus organique dans ses gestes, son
@@ -57,8 +62,10 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   et se rattrape, se laisse aspirer en rentrant, respire (deux souffles mêlés, à volume constant), se penche vers toi avec
   retard, se ramasse avant de cracher puis se jette en avant ; touché, il se recroqueville, pâlit, plisse les yeux et
   ouvre la bouche ; il cligne des yeux, te suit du regard avec retard et jette des coups d'œil ailleurs. Vaincu : des
-  convulsions qui ralentissent, il s'étire comme une goutte, se détache, tombe en gélatine, s'écrase, puis fond sur le
-  Dock avec deux derniers soubresauts. Pour juger un mouvement : `--vitrine f.png --fond … --film 40 0.08` (une suite
+  convulsions qui ralentissent, il s'étire comme une goutte, se détache, tombe en gélatine, s'écrase, puis devient une
+  flaque de gélatine posée à plat sur le Dock (Erwan, 24/10 : « là on dirait une brique ») : elle garde son volume,
+  s'étale au choc, remonte, ondule, se tasse d'un côté et fond en s'étalant, avec deux derniers soubresauts ; un
+  reflet sur son dos. Pour juger un mouvement : `--vitrine f.png --fond … --film 40 0.08` (une suite
   d'images de la même partie).
 - **Il te balance tes apps d'en haut** : en cloche sur toi (la première là où tu vas), ou sur ce que tu as laissé sur
   le Dock (tes curseurs, un membre perdu : aller les chercher est un risque) ; une pluie d'icônes, en colonnes avec un
@@ -71,12 +78,12 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   qu'il se récupère (« on ne distingue pas que l'on peut récupérer un membre ») : posé, il se redresse et rebondit
   comme une app du Dock qui réclame ton attention, et ton héros garde sa place vide, une silhouette en pointillés qui
   pulse. Et parce qu'« on distingue mal que l'on peut récupérer un membre » (Erwan) : dès qu'il est projeté, il a le
-  halo doré des bonus, un anneau qui se vide (3,2 s pour le reprendre), et un fil en pointillés le relie à sa place vide
-  sur le héros ; les deux premières fois, une bulle le dit : « Reprends ton bras ! ». Passe dessus pour le remettre, vite
+  halo bleu des bonus, un anneau qui se vide (3,2 s pour le reprendre), et un fil en pointillés, fin et pâle (Erwan :
+  « plus transparent, discret »), le relie à sa place vide sur le héros ; les deux premières fois, une bulle le dit : « Reprends ton bras ! ». Passe dessus pour le remettre, vite
   (il clignote, puis disparaît). **Sans jambes, tu te tasses sur le Dock**
   (plus lent, tu sautes moins haut) ; sans torse, la tête seule roule sur le Dock.
 - **Les boosts de tes curseurs** (Erwan : « les bonus, je parle de boosts de notre arme, des curseurs ») : un bonus
-  rebondit parfois sur ton Dock, dans son halo doré ; c'est le curseur lui-même, avec le dessin de son pouvoir (Erwan :
+  rebondit parfois sur ton Dock, dans son halo bleu ; c'est le curseur lui-même, avec le dessin de son pouvoir (Erwan :
   « au lieu de ressembler à des apps, ça devrait être directement les curseurs ») : un grand curseur, un curseur dans
   une mire, la roue multicolore qui tourne, le curseur orange en feu, un curseur « +1 ». Ses apps à lui sont des
   projectiles : on ne les confond plus. Le membre de rechange est la place vide en pointillés, comme sur le héros quand
@@ -101,7 +108,7 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   tremble et se remplit, des boules de papier volent, avec le son du Mac « mettre à la corbeille » ; le monstre plisse
   les yeux, content de lui. **Gagné : « Encoche libérée »** (« le monstre tombe du notch ») : les yeux en croix, il se
   détache de l'encoche (qui redevient nette), tombe sur le Dock, rebondit en s'aplatissant, recrache tes apps et reste
-  là, KO, affaissé (Erwan : « il devrait rester dead sur le Dock »). Pour les voir sans jouer : `--capture f.png --fin 1.3` (`--passif` pour la défaite).
+  là, KO, en flaque (Erwan : « il devrait rester dead sur le Dock »). Pour les voir sans jouer : `--capture f.png --fin 1.3` (`--passif` pour la défaite).
 
 ## Comment ça tient sur le vrai bureau
 

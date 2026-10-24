@@ -4,7 +4,7 @@ import Foundation
 /// retenue d'une partie à l'autre. Ses leviers : la vie du monstre, le rythme de ses attaques, la charge du laser (le
 /// temps de le voir venir), l'attente entre deux bonus. Sa vie a baissé quand le « +1 » est devenu temporaire (moins
 /// de curseurs : 2 min 10 au lieu de 1 min 46 en normal). Robot, 15 parties chacune (24/10) : normal 15/15 en 1 min 46
-/// (médiane), difficile 12/15 en 2 min 16.
+/// (médiane), difficile 12/15 en 2 min 16 ; curseurs réduits d’un quart (24/10) : normal 15/15 en 1 min 53.
 enum Difficulte: Int, CaseIterable {
     case facile, normal, difficile
 
