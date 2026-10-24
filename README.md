@@ -119,20 +119,29 @@ le plus compté : une zone de touche juste (une app qui frôle ne touche pas).
 Tout est dans le Figma « Décoche » (https://www.figma.com/design/zhNy021c6lq2pn3J9xXVLR) : pages Projet (le game
 design), Branding, Mac App Store (les visuels à valider et les textes de la fiche), Couverture.
 
+La direction (deuxième version, après « trop coloré, ça ne met pas en avant l'environnement de l'OS, le perso et
+l'encoche ») : **le Mac est le décor et c'est lui qui raconte le jeu**. Des bureaux neutres comme ceux du Mac, la palette du
+système (le noir de l'encoche, les graphites, le gris, le bleu de sélection) ; la couleur ne vient que des apps, donc du
+héros et du Dock. Les textes sont portés par des éléments de macOS en SF Pro (notification, fenêtre d'informations,
+Spotlight, alerte, fenêtre du Finder).
+
 - **Le logotype** (`swift outils/marque.swift Ressources/marque` → SVG et PNG, couleur, noir, blanc) : Rubik Black
   (licence OFL, `Ressources/polices`), les lettres noires bordées de blanc comme le curseur du Mac ; le O, au centre du
   mot, est le monstre (deux yeux, le nez rouge) ; l'accent du É est un curseur qu'on décoche.
-- **Les fonds d'écran de Décoche** (`swift outils/fonds.swift build/vitrine/fonds` : crépuscule, nuit, aube, en
-  5760 × 3600) : sur une image publique, pas d'Aerial ni de fond d'Apple.
+- **Les fonds d'écran de Décoche** (`swift outils/fonds.swift build/vitrine/fonds` : clair et graphite, en
+  5760 × 3600) : neutres ; sur une image publique, pas d'Aerial ni de fond d'Apple.
 - **La vitrine** (`Vitrine.swift`) : la partie jouée par le robot sur un MacBook à encoche de 1440 × 900 pt, rendue par
   Metal à ×2 (2880 × 1800, le format du Mac App Store) ou ×4 pour les gros plans, avec un Dock fait des apps d'Apple
   (pas d'apps tierces sur un visuel public), la barre des menus et l'encoche dessinées :
   ```
   .build/release/Decoche --vitrine f.png --fond build/vitrine/fonds/crepuscule.png --echelle 4 --secondes 40
   ```
-  `--fin 1.3 [--passif]` pour une fin, `--boost geant|copie|viseur|roue|bazooka` pour un boost ramassé juste avant.
+  `--fin 1.3 [--passif]` pour une fin, `--boost geant|copie|viseur|roue|bazooka [--avant 1.25]` pour un boost ramassé
+  juste avant (sa bulle dure 1,5 s). Sur un fond clair, la barre des menus écrit en noir et le Dock s'éclaircit.
   Le robot joue au hasard : on lance des séries, on choisit les instants (l'assemblage du héros, lui, est toujours le
   même).
-- **Les visuels** (`swift outils/store.swift build/vitrine store/mac/fr` → `store/mac/fr/*.png`, 2880 × 1800) : six
-  mises en page différentes (plein cadre avec le logotype, gros plan du héros, colonne des curseurs, pluie d'apps,
-  mosaïque des boosts, diptyque des fins), titres en Rubik Black. Les sources choisies sont écrites dans le script.
+- **Les visuels** (`swift outils/store.swift build/vitrine store/mac/fr` → `store/mac/fr/*.png`, 2880 × 1800) : le
+  bureau avec le logotype et une notification ; le héros et sa fenêtre « Infos sur Héros » ; ses curseurs et Spotlight ;
+  la pluie et l'alerte « Le monstre veut te lancer 12 apps » ; une fenêtre du Finder avec quatre boosts (le viseur à la
+  place du copier-coller, demande d'Erwan) ; les deux fins (une alerte, une notification). Les sources choisies sont
+  écrites dans le script. Les bulles dorées du jeu se lisent mal sur le fond clair : le viseur est pris sur le graphite.

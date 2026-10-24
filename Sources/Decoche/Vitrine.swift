@@ -8,7 +8,7 @@ import SpriteKit
 /// menus et l'encoche dessinées. L'image sort sans texte : outils/store.swift fait la mise en page.
 ///
 ///   Decoche --vitrine f.png --fond build/vitrine/fonds/crepuscule.png [--echelle 2] [--secondes 30]
-///           [--fin 1.3] [--passif] [--boost geant|copie|viseur|roue|bazooka]
+///           [--fin 1.3] [--passif] [--boost geant|copie|viseur|roue|bazooka [--avant 2.5]]
 enum Vitrine {
     /// Le Dock imposé pendant la vitrine (sinon celui du Mac) : ses apps et la taille de ses icônes.
     static var apps: [String]?
@@ -46,10 +46,11 @@ enum Vitrine {
         } else {
             let t = valeur("--secondes").flatMap { Double($0) } ?? 20
             if let b = valeur("--boost") {
-                // le boost ramassé juste avant l'image
-                scene.simuler(max(0, t - 2.5))
+                // le boost ramassé juste avant l'image (--avant : combien de secondes avant ; sa bulle dure 1,5 s)
+                let avant = valeur("--avant").flatMap { Double($0) } ?? 2.5
+                scene.simuler(max(0, t - avant))
                 scene.offrir(b)
-                scene.simuler(min(t, 2.5))
+                scene.simuler(min(t, avant))
             } else {
                 scene.simuler(t)
             }
@@ -66,6 +67,7 @@ enum Vitrine {
         ctx.draw(fond, in: tout)
         ctx.saveGState()
         ctx.scaleBy(x: echelle, y: echelle)
+        clair = luminance(fond) > 0.55
         barreDesMenus(ctx)
         dock(ctx, scene)
         ctx.restoreGState()
@@ -110,11 +112,25 @@ enum Vitrine {
 
     // MARK: Le Mac autour du jeu
 
+    /// Un fond clair : la barre des menus écrit en noir et le Dock s'éclaircit, comme sur le Mac.
+    private static var clair = false
+
+    /// La luminosité moyenne d'une image (0 noir, 1 blanc).
+    private static func luminance(_ i: CGImage) -> CGFloat {
+        var p = [UInt8](repeating: 0, count: 4)
+        let ctx = CGContext(data: &p, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.interpolationQuality = .medium
+        ctx.draw(i, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return (0.2126 * CGFloat(p[0]) + 0.7152 * CGFloat(p[1]) + 0.0722 * CGFloat(p[2])) / 255
+    }
+
     /// La barre des menus de macOS 26 (transparente) : la pomme, Décoche, et à droite le Wi-Fi, la batterie, l'heure.
     private static func barreDesMenus(_ ctx: CGContext) {
         let y = taille.height - barre
         let ombre = NSShadow()
-        ombre.shadowColor = NSColor(white: 0, alpha: 0.35)
+        ombre.shadowColor = NSColor(white: 0, alpha: clair ? 0 : 0.35)
+        let encre: NSColor = clair ? NSColor(white: 0.08, alpha: 1) : .white
         ombre.shadowBlurRadius = 3
         ombre.shadowOffset = NSSize(width: 0, height: -0.5)
         NSGraphicsContext.saveGraphicsState()
@@ -122,14 +138,14 @@ enum Vitrine {
         func texte(_ s: String, _ x: CGFloat, gras: Bool = false, aDroite: Bool = false) -> CGFloat {
             let a = NSAttributedString(string: s, attributes: [
                 .font: NSFont.systemFont(ofSize: 13.5, weight: gras ? .bold : .medium),
-                .foregroundColor: NSColor.white, .shadow: ombre])
+                .foregroundColor: encre, .shadow: ombre])
             let l = a.size().width
             a.draw(at: NSPoint(x: aDroite ? x - l : x, y: y + (barre - a.size().height) / 2))
             return l
         }
         func symbole(_ nom: String, _ x: CGFloat, _ hauteur: CGFloat = 14) -> CGFloat {
             let config = NSImage.SymbolConfiguration(pointSize: hauteur, weight: .medium)
-                .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
+                .applying(NSImage.SymbolConfiguration(paletteColors: [encre]))
             guard let i = NSImage(systemSymbolName: nom, accessibilityDescription: nil)?.withSymbolConfiguration(config)
             else { return 0 }
             let s = i.size
@@ -154,13 +170,13 @@ enum Vitrine {
         let t = tuile ?? 56, pas = scene.pasDock
         let fond = CGRect(x: scene.dockMin - 4, y: 4, width: scene.dockMax - scene.dockMin + 8, height: t + 14)
         ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: -2), blur: 14, color: CGColor(gray: 0, alpha: 0.25))
+        ctx.setShadow(offset: CGSize(width: 0, height: -2), blur: 14, color: CGColor(gray: 0, alpha: clair ? 0.12 : 0.25))
         ctx.addPath(CGPath(roundedRect: fond, cornerWidth: 22, cornerHeight: 22, transform: nil))
-        ctx.setFillColor(CGColor(gray: 1, alpha: 0.24))
+        ctx.setFillColor(CGColor(gray: 1, alpha: clair ? 0.5 : 0.24))
         ctx.fillPath()
         ctx.restoreGState()
         ctx.addPath(CGPath(roundedRect: fond.insetBy(dx: 0.5, dy: 0.5), cornerWidth: 22, cornerHeight: 22, transform: nil))
-        ctx.setStrokeColor(CGColor(gray: 1, alpha: 0.4))
+        ctx.setStrokeColor(clair ? CGColor(gray: 0, alpha: 0.1) : CGColor(gray: 1, alpha: 0.4))
         ctx.setLineWidth(1)
         ctx.strokePath()
         let apps = (apps ?? []).map { NSWorkspace.shared.icon(forFile: $0) }
@@ -173,7 +189,7 @@ enum Vitrine {
         for (rang, icone) in icones.enumerated() {
             let cx = scene.dockMin + (CGFloat(rang) + 0.5) * pas
             guard let icone else {
-                ctx.setFillColor(CGColor(gray: 1, alpha: 0.45))
+                ctx.setFillColor(clair ? CGColor(gray: 0, alpha: 0.2) : CGColor(gray: 1, alpha: 0.45))
                 ctx.fill(CGRect(x: cx - 0.5, y: fond.minY + 10, width: 1, height: fond.height - 20))
                 continue
             }

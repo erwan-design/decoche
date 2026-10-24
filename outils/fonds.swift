@@ -1,6 +1,7 @@
 // Les fonds d'écran de Décoche, dessinés en code, pour les visuels du store (24/10) : sur une image publique, pas
-// d'Aerial ni de fond d'Apple (leurs droits), mais des collines au ciel de l'icône. Trois heures : crépuscule (l'icône
-// elle-même), nuit, aube (le jour vert rappelait trop « Bliss » de Windows XP). Le haut reste calme, c'est là que le monstre sort de l'encoche.
+// d'Aerial ni de fond d'Apple (leurs droits). Neutres, comme un bureau de Mac (Erwan : le crépuscule de l'icône était
+// « trop coloré », il ne mettait pas en avant l'OS, le héros, l'encoche) : la couleur ne vient que des apps. Deux : clair
+// (l'encoche noire y tranche) et graphite. Le haut reste calme, c'est là que le monstre sort de l'encoche.
 // Usage : swift outils/fonds.swift build/vitrine/fonds [largeur hauteur]   (5760 × 3600 par défaut : le ×4 d'un MacBook)
 import AppKit
 
@@ -31,24 +32,18 @@ struct Fond {
 }
 
 let fonds: [Fond] = [
-    Fond(nom: "crepuscule", ciel: [0x1E2A6E, 0x4B3F9E, 0xA76BB8, 0xE88FA0, 0xFFC07A], lieux: [0, 0.32, 0.6, 0.8, 1],
-         astre: (0.27, 0.36, 0.05, 0xFFE2A8), etoiles: false,
-         collines: [Colline(base: 0.40, ondes: [(0.035, 1.3, 0.4), (0.015, 3.1, 1.9)], haut: 0xC97FA6, bas: 0xA96BA0),
-                    Colline(base: 0.31, ondes: [(0.045, 0.9, 2.2), (0.02, 2.4, 0.3)], haut: 0x8A5C9E, bas: 0x6E4B92),
-                    Colline(base: 0.21, ondes: [(0.05, 1.1, 4.0), (0.018, 2.9, 1.1)], haut: 0x4E3C86, bas: 0x3A2F72),
-                    Colline(base: 0.11, ondes: [(0.04, 0.7, 0.9), (0.02, 2.2, 3.3)], haut: 0x2A2563, bas: 0x1B1A49)]),
-    Fond(nom: "nuit", ciel: [0x070A22, 0x10184A, 0x23358F, 0x4B4FA8], lieux: [0, 0.4, 0.82, 1],
-         astre: (0.76, 0.62, 0.035, 0xF4F1FF), etoiles: true,
-         collines: [Colline(base: 0.38, ondes: [(0.03, 1.2, 1.4), (0.015, 3.3, 0.2)], haut: 0x3A3C8E, bas: 0x2E3078),
-                    Colline(base: 0.29, ondes: [(0.045, 0.8, 0.6), (0.02, 2.6, 2.8)], haut: 0x262A6B, bas: 0x1E215A),
-                    Colline(base: 0.19, ondes: [(0.05, 1.0, 3.1), (0.018, 3.0, 0.5)], haut: 0x171B4A, bas: 0x11143A),
-                    Colline(base: 0.10, ondes: [(0.04, 0.75, 2.0), (0.02, 2.3, 1.2)], haut: 0x0C0F2E, bas: 0x080A22)]),
-    Fond(nom: "aube", ciel: [0x5C8FE0, 0x9DB8F0, 0xD9C4E8, 0xFFD9B8], lieux: [0, 0.4, 0.78, 1],
-         astre: (0.72, 0.42, 0.04, 0xFFF3DA), etoiles: false,
-         collines: [Colline(base: 0.39, ondes: [(0.03, 1.25, 2.6), (0.014, 3.2, 0.7)], haut: 0xA9DCD6, bas: 0x93CFCB),
-                    Colline(base: 0.30, ondes: [(0.045, 0.85, 1.3), (0.02, 2.5, 2.1)], haut: 0x6FB9BA, bas: 0x5AA8AD),
-                    Colline(base: 0.20, ondes: [(0.05, 1.05, 4.4), (0.018, 2.8, 0.4)], haut: 0x3E8E9B, bas: 0x327C8C),
-                    Colline(base: 0.10, ondes: [(0.04, 0.7, 0.2), (0.02, 2.1, 2.5)], haut: 0x25607A, bas: 0x1B4A63)]),
+    Fond(nom: "clair", ciel: [0xCBD3DE, 0xDDE2EA, 0xEDEFF3, 0xF6F6F8], lieux: [0, 0.4, 0.8, 1],
+         astre: nil, etoiles: false,
+         collines: [Colline(base: 0.40, ondes: [(0.035, 1.3, 0.4), (0.015, 3.1, 1.9)], haut: 0xD5DAE2, bas: 0xC8CED8),
+                    Colline(base: 0.31, ondes: [(0.045, 0.9, 2.2), (0.02, 2.4, 0.3)], haut: 0xB8C0CC, bas: 0xA9B2C0),
+                    Colline(base: 0.21, ondes: [(0.05, 1.1, 4.0), (0.018, 2.9, 1.1)], haut: 0x97A1B1, bas: 0x8994A5),
+                    Colline(base: 0.11, ondes: [(0.04, 0.7, 0.9), (0.02, 2.2, 3.3)], haut: 0x768194, bas: 0x667186)]),
+    Fond(nom: "graphite", ciel: [0x101114, 0x1A1C21, 0x262930, 0x30333B], lieux: [0, 0.45, 0.85, 1],
+         astre: nil, etoiles: false,
+         collines: [Colline(base: 0.38, ondes: [(0.03, 1.2, 1.4), (0.015, 3.3, 0.2)], haut: 0x3A3E47, bas: 0x33363E),
+                    Colline(base: 0.29, ondes: [(0.045, 0.8, 0.6), (0.02, 2.6, 2.8)], haut: 0x2C2F36, bas: 0x26282E),
+                    Colline(base: 0.19, ondes: [(0.05, 1.0, 3.1), (0.018, 3.0, 0.5)], haut: 0x202227, bas: 0x1B1D21),
+                    Colline(base: 0.10, ondes: [(0.04, 0.75, 2.0), (0.02, 2.3, 1.2)], haut: 0x15161A, bas: 0x101114)]),
 ]
 
 func dessiner(_ f: Fond) -> CGImage {
