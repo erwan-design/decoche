@@ -1,23 +1,23 @@
 import AppKit
 import SpriteKit
 
-/// GULP · Bureau (voir Jeu.swift) : un combat contre le monstre de l'encoche, sur ton vrai bureau.
+/// Décoche, ex-GULP · Bureau (voir Jeu.swift) : un combat contre le monstre de l'encoche, sur ton vrai bureau.
 ///
 /// Une fenêtre sur l'écran principal : le jeu, transparent, au-dessus de tout (même de la barre des menus, pour que le
 /// monstre sorte de l'encoche) ; la souris passe au travers, sauf quand le menu est ouvert. Ton vrai bureau reste
 /// dessous (un Aerial continue de bouger). Au lancement, les autres apps sont masquées ; elles reviennent en quittant.
 /// Un mini menu (Menu.swift) : au lancement (Jouer), à la fin d'une partie (Rejouer), sur échap (Reprendre).
 /// Ne jamais bloquer le Mac (Erwan s'est retrouvé coincé, 24/10) :
-/// - échap ouvre le menu (reprendre, recommencer, fermer) ; Fermer (⌘W) efface le jeu mais GULP reste dans le Dock
+/// - échap ouvre le menu (reprendre, recommencer, fermer) ; Fermer (⌘W) efface le jeu mais Décoche reste dans le Dock
 ///   (un clic sur son icône le rouvre, sur l'accueil) ; ⌘Q quitte vraiment ;
-/// - si tu cliques ailleurs, le jeu s'efface, se met en pause sur son menu et te rend tes apps ; un clic sur GULP dans
+/// - si tu cliques ailleurs, le jeu s'efface, se met en pause sur son menu et te rend tes apps ; un clic sur Décoche dans
 ///   le Dock le ramène ;
 /// - en quittant, on n'attend pas la fin du fondu (en arrière-plan, elle n'arrive jamais) : un minuteur répond.
 ///
-///   GulpBureau                                    jouer (← → ↑ ou Q D Z, espace pour lancer un curseur ; échap : le menu)
-///   GulpBureau --capture f.png [--secondes 30]    une image de la partie jouée par le robot, sans rien afficher
-///              [--menu]                           … avec le menu d'échap par-dessus
-///              [--fin 1.2] [--passif]             … 1,2 s après la fin de la partie (passif : le robot ne fait rien)
+///   Decoche                                       jouer (← → ↑ ou Q D Z, espace pour lancer un curseur ; échap : le menu)
+///   Decoche --capture f.png [--secondes 30]       une image de la partie jouée par le robot, sans rien afficher
+///           [--menu]                              … avec le menu d'échap par-dessus
+///           [--fin 1.2] [--passif]                … 1,2 s après la fin de la partie (passif : le robot ne fait rien)
 final class FenetreBureau: NSWindow {
     override var canBecomeKey: Bool { true }
 }
@@ -172,10 +172,10 @@ final class Appli: NSObject, NSApplicationDelegate {
 
     // MARK: Fermer sans quitter
 
-    /// Vrai quand le jeu est fermé mais GULP toujours ouvert (dans le Dock).
+    /// Vrai quand le jeu est fermé mais Décoche toujours ouvert (dans le Dock).
     private var ferme = false
 
-    /// Fermer : le jeu s'efface et tes apps reviennent ; GULP reste dans le Dock.
+    /// Fermer : le jeu s'efface et tes apps reviennent ; Décoche reste dans le Dock.
     private func fermer() {
         guard let fenetre else { return }
         ferme = true
@@ -203,7 +203,7 @@ final class Appli: NSObject, NSApplicationDelegate {
         let app = NSMenuItem()
         menu.addItem(app)
         let sous = NSMenu()
-        sous.addItem(NSMenuItem(title: "Quitter GULP", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        sous.addItem(NSMenuItem(title: "Quitter Décoche", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         app.submenu = sous
         NSApp.mainMenu = menu
     }
@@ -238,7 +238,7 @@ final class Appli: NSObject, NSApplicationDelegate {
         NSApp.unhideAllApplications(nil)
     }
 
-    /// De retour sur GULP (son icône dans le Dock) : le jeu revient, sur son menu ; tes apps se masquent de nouveau.
+    /// De retour sur Décoche (son icône dans le Dock) : le jeu revient, sur son menu ; tes apps se masquent de nouveau.
     func applicationDidBecomeActive(_ notification: Notification) {
         if ferme { rouvrir(); return }
         guard let fenetre, jeu != nil else { return }

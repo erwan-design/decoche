@@ -1,16 +1,20 @@
-# GULP · Bureau (né d'une exploration Mac, 23/10/2026)
+# Décoche (ex-GULP · Bureau, né d'une exploration Mac, 23/10/2026)
 
 Idée d'Erwan, en parallèle de GULP sur iPhone : sur les Mac à encoche, le monstre fait corps avec **l'encoche** et le
 jeu se joue **sur le vrai bureau**. Il se défend ; toi, depuis le Dock, tu le combats à coups de curseurs. Les Mac
 sans encoche (écran externe, iMac) en reçoivent une fabriquée, au milieu de la barre des menus : le concept tient sur
 tous les Mac.
 
+**Le nom**, choisi par Erwan le 24/10 : « Décoche », c'est décocher une flèche (tes curseurs, les flèches du Mac) et
+l'encoche, où vit le monstre. Le jeu s'appelait « GULP · Bureau » ; il n'a plus rien à voir avec GULP sur iPhone
+(`~/claude-projects/gulp`, un autre jeu).
+
 ![L'icône](Ressources/icone-1024.png)
 
 ## Jouer
 
-Double-cliquer `build/GULP Bureau.app` (la refaire : `outils/app.sh`). Tes apps sont masquées au lancement (le bureau
-est dégagé) et reviennent quand tu quittes.
+Double-cliquer `build/Décoche.app` (la refaire : `outils/app.sh`), ou `open ~/claude-projects/decoche/build/Décoche.app`.
+Tes apps sont masquées au lancement (le bureau est dégagé) et reviennent quand tu quittes.
 
 - **← → ou Q D** : marcher sur le Dock (ta base) · **↑ ou Z** : sauter · **espace** : lancer un curseur · **échap** :
   le menu. Z Q S D comme dans les jeux (retour d'Erwan), pris par leur place sur le clavier : W A S D sur un QWERTY.
@@ -18,13 +22,13 @@ est dégagé) et reviennent quand tu quittes.
   mini menu avec un bouton Jouer, et pareil quand la partie est perdue ») : un panneau de verre avec l'icône, à trois
   moments. Au lancement : **Jouer** (le monstre guette déjà ; le héros ne sort du Dock qu'après). Sur échap :
   Reprendre, Recommencer. À la fin, un instant après (le temps de voir la tête filer à la corbeille, ou le feu
-  d'artifice) : le résultat et le temps, **Rejouer**. **Fermer** (⌘W) partout : le jeu s'efface mais GULP reste dans
-  le Dock (« quitter ne devrait pas enlever l'app du Dock, juste fermer ») ; un clic sur son icône le rouvre sur
+  d'artifice) : le résultat et le temps, **Rejouer**. **Fermer** (⌘W) partout : le jeu s'efface mais Décoche reste
+  dans le Dock (« quitter ne devrait pas enlever l'app du Dock, juste fermer ») ; un clic sur son icône le rouvre sur
   l'accueil. ⌘Q quitte vraiment. Dans le menu : ↑ ↓ (ou Z S) et espace, ou la souris.
 - **Les bonus** ont leur halo doré (un anneau qui tourne). Les halos rouge (ses apps) et vert (tes membres perdus),
   essayés pour mieux les distinguer, ont été retirés : « j'aime pas du tout, c'était mieux avant ».
 - **Le jeu ne bloque jamais le Mac** (Erwan s'est retrouvé coincé le 24/10) : si tu cliques ailleurs, il s'efface,
-  se met en pause sur son menu et te rend tes apps ; un clic sur GULP dans le Dock le ramène. Et la sortie ne dépend
+  se met en pause sur son menu et te rend tes apps ; un clic sur Décoche dans le Dock le ramène. Et la sortie ne dépend
   plus de la fin d'un fondu (qui n'arrive jamais quand l'app est en arrière-plan : la cause du blocage).
 
 ## Le jeu (brief d'Erwan du 23/10, après quatre essais refusés)
@@ -102,7 +106,7 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
 
 ```
 swift build -c release
-.build/release/GulpBureau --capture image.png --secondes 30
+.build/release/Decoche --capture image.png --secondes 30
 ```
 Le robot joue, avec un temps de réaction humain (0,3 s) : il esquive, saute le rayon, va rechercher ses membres et
 ses curseurs, ramasse les bonus, lance sous le monstre. La console donne l'état (curseurs en main, coups reçus, membres

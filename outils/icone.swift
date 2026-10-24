@@ -1,5 +1,5 @@
-// L'icône de GULP · Bureau, dessinée en code. Le héros garde la vraie tête du Finder (Erwan : « j'aimerais garder le
-// design de l'app Finder »), tirée du Mac qui dessine l'icône.
+// L'icône de Décoche (ex-GULP · Bureau), dessinée en code. Le héros garde la vraie tête du Finder (Erwan :
+// « j'aimerais garder le design de l'app Finder »), tirée du Mac qui dessine l'icône.
 // Trois propositions (24/10) :
 //   duel      un bureau au coucher du soleil, le monstre qui pend de l'encoche, le héros sur le Dock qui lui lance un curseur
 //   finder    l'icône du Finder elle-même, mordue par le haut par le monstre de l'encoche, un curseur qui file vers lui

@@ -1,11 +1,11 @@
 // swift-tools-version:5.9
 import PackageDescription
 
-// GULP · Bureau : le monstre de l'encoche se défend, sur ton vrai bureau (depuis l'exploration du 23/10).
+// Décoche (ex-GULP · Bureau) : le monstre de l'encoche se défend, sur ton vrai bureau ; tu lui décoches tes curseurs.
 let package = Package(
-    name: "GulpBureau",
+    name: "Decoche",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "GulpBureau", path: "Sources/GulpBureau")
+        .executableTarget(name: "Decoche", path: "Sources/Decoche")
     ]
 )

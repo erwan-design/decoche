@@ -3,7 +3,7 @@ import AppKit
 /// Le mini menu du jeu (Erwan : « quand je clique sur l'icône, un mini menu avec un bouton Jouer, et pareil quand la
 /// partie est perdue ») : un panneau de verre au milieu de l'écran, comme un panneau du Mac, avec l'icône du jeu.
 /// Trois moments : l'accueil (Jouer), la pause d'échap (Reprendre, Recommencer), la fin (Rejouer) ; Fermer partout
-/// (Erwan : « quitter ne devrait pas enlever l'app du Dock, juste fermer » : le jeu s'efface, GULP reste dans le Dock).
+/// (Erwan : « quitter ne devrait pas enlever l'app du Dock, juste fermer » : le jeu s'efface, Décoche reste dans le Dock).
 /// ↑ ↓ (ou Z S) pour choisir, espace ou entrée pour valider ; la souris marche aussi (survol et clic).
 final class MenuPause: NSVisualEffectView {
     enum Choix {
@@ -32,7 +32,7 @@ final class MenuPause: NSVisualEffectView {
     private var choix: [Choix] = []
     private var lignes: [Ligne] = []
     private let icone = NSImageView()
-    private let titre = NSTextField(labelWithString: "GULP")
+    private let titre = NSTextField(labelWithString: "DÉCOCHE")
     private let sousTitre = NSTextField(labelWithString: "")
     private let aide = NSTextField(labelWithString: Clavier.aide)
     private let largeur: CGFloat = 380

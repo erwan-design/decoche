@@ -1,7 +1,8 @@
 import AppKit
 import SpriteKit
 
-/// GULP · Bureau : un combat contre le monstre de l'encoche, sur ton vrai bureau.
+/// Décoche (ex-GULP · Bureau) : un combat contre le monstre de l'encoche, sur ton vrai bureau ; tu lui décoches tes
+/// curseurs, les flèches du Mac (le nom : décocher une flèche, et l'encoche où il vit).
 ///
 /// Brief d'Erwan (23/10) : un jeu simple et ludique dans l'environnement macOS ; derrière l'encoche, un monstre qui a
 /// fusionné avec elle et se défend ; nous, le détruire ; flèches et espace ; le héros se construit avec la tête Finder.
