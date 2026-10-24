@@ -54,9 +54,17 @@ final class MenuPause: NSVisualEffectView {
         state = .active
         appearance = NSAppearance(named: .vibrantDark)
         maskImage = MenuPause.arrondi(22)
+        // les coins : le masque n'arrondit que le flou du verre ; le fond sombre et les lignes sont des calques, qui
+        // débordaient en carré (Erwan, 24/10 : « bug arrondi fenêtre ») : tout le panneau est découpé à son arrondi
+        wantsLayer = true
+        layer?.cornerRadius = 22
+        layer?.cornerCurve = .continuous
+        layer?.masksToBounds = true
         // le fond sombre du dessin (#1A1A21 à 80 %), par-dessus le flou du verre
         voile.wantsLayer = true
         voile.layer?.backgroundColor = NSColor(srgbRed: 26 / 255, green: 26 / 255, blue: 33 / 255, alpha: 0.6).cgColor
+        voile.layer?.cornerRadius = 22
+        voile.layer?.cornerCurve = .continuous
         voile.autoresizingMask = [.width, .height]
         addSubview(voile)
         icone.image = NSApp.applicationIconImage

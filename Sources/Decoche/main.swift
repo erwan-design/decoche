@@ -320,14 +320,29 @@ final class Appli: NSObject, NSApplicationDelegate {
             let fini = scene.phase == .gagne || scene.phase == .perdu
             m.montrer(fini ? scene.bilan : "Pause", fini ? [.rejouer, .fermer] : [.reprendre, .recommencer, .fermer], centre: .zero,
                       difficulte: fini ? .actuelle : nil)
-            let rep = m.bitmapImageRepForCachingDisplay(in: m.bounds)!
-            m.cacheDisplay(in: m.bounds, to: rep)
+            // ses vrais calques, tels que l'écran les compose (coins compris), dans une fenêtre hors écran ; seul le flou du
+            // verre, que seul l'écran sait faire, est remplacé par un gris sombre
+            let hors = NSWindow(contentRect: CGRect(x: -40000, y: 0, width: m.bounds.width, height: m.bounds.height),
+                                styleMask: .borderless, backing: .buffered, defer: false)
+            hors.contentView?.addSubview(m)
+            m.setFrameOrigin(.zero)
+            m.layoutSubtreeIfNeeded()
+            hors.orderFrontRegardless()
+            m.display()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+            CATransaction.flush()
+            let e: CGFloat = 2
+            let mc = CGContext(data: nil, width: Int(m.bounds.width * e), height: Int(m.bounds.height * e), bitsPerComponent: 8,
+                               bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            mc.scaleBy(x: e, y: e)
+            mc.setFillColor(CGColor(gray: 0.12, alpha: 0.82))
+            mc.addPath(CGPath(roundedRect: m.bounds, cornerWidth: 22, cornerHeight: 22, transform: nil))
+            mc.fillPath()
+            m.layer?.render(in: mc)
             let r = CGRect(x: (CGFloat(w) - m.bounds.width * k) / 2, y: (CGFloat(h) - m.bounds.height * k) / 2,
                            width: m.bounds.width * k, height: m.bounds.height * k)
-            ctx.setFillColor(CGColor(gray: 0.12, alpha: 0.82))
-            ctx.addPath(CGPath(roundedRect: r, cornerWidth: 22 * k, cornerHeight: 22 * k, transform: nil))
-            ctx.fillPath()
-            if let c = rep.cgImage { ctx.draw(c, in: r) }
+            if let c = mc.makeImage() { ctx.draw(c, in: r) }
         }
         let image = ctx.makeImage()!
         try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: chemin))
