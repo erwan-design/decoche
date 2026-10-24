@@ -76,8 +76,8 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   rebondit parfois sur ton Dock, dans son halo doré ; c'est le curseur lui-même, avec le dessin de son pouvoir (Erwan :
   « au lieu de ressembler à des apps, ça devrait être directement les curseurs ») : un grand curseur, un curseur dans
   une mire, la roue multicolore qui tourne, le curseur orange en feu, un curseur « +1 ». Ses apps à lui sont des
-  projectiles : on ne les confond plus. Seul le membre de rechange reste une app (ton corps est fait d'apps). Passe
-  dessus. Tu lances toujours tes curseurs, et tu vas toujours les reprendre, mais ils changent :
+  projectiles : on ne les confond plus. Le membre de rechange est la place vide en pointillés, comme sur le héros quand
+  il vient de perdre un membre, avec un « + » et le même battement (Erwan : « qu'on comprenne bien »). Passe dessus. Tu lances toujours tes curseurs, et tu vas toujours les reprendre, mais ils changent :
   - **Curseur géant** (10 s), comme quand on secoue la souris sur Mac : deux fois plus gros, frappe 3 fois plus fort,
     casse n'importe quelle app d'un coup.
   - **Viseur** (8 s) : tes curseurs vont le chercher, et te reviennent seuls dans la main. Erwan le préfère : il a

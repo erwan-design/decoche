@@ -1120,6 +1120,7 @@ final class SceneJeu: SKScene {
             b.noeud.position = CGPoint(x: b.x, y: sol + b.noeud.size.height * 0.5 + saut)
             b.noeud.childNode(withName: "tourne")?.zRotation -= CGFloat(dt) * 2
             b.noeud.childNode(withName: "roue")?.zRotation -= CGFloat(dt) * 7
+            b.noeud.childNode(withName: "pouls")?.alpha = 0.6 + 0.4 * sin(CGFloat(b.t) * 7.8)
             if abs(hx - b.x) < 44 * ks, hy < sol + 120 * ks {
                 ramasser(b.contenu)
                 b.noeud.removeFromParent()
@@ -1151,14 +1152,9 @@ final class SceneJeu: SKScene {
         }
         // un boost ou un curseur de plus : le curseur lui-même, avec le dessin de son pouvoir (Erwan : « au lieu de
         // ressembler à des apps, ça devrait être directement les curseurs ») ; ses apps à lui sont des projectiles, on ne
-        // les confond plus. Le membre de rechange reste une app : ton corps est fait d'apps.
+        // les confond plus. Le membre de rechange : la place vide en pointillés, comme sur le héros, avec un « + ».
         let n: SKSpriteNode
-        if case .membre = contenu {
-            n = SKSpriteNode(texture: icones[(rang - 1) % max(1, icones.count)], size: CGSize(width: 46 * ks, height: 46 * ks))
-            n.addChild(pastilleMembre())
-        } else {
-            n = curseurBonus(contenu)
-        }
+        if case .membre = contenu { n = membreBonus() } else { n = curseurBonus(contenu) }
         n.zPosition = 29
         let rh = max(30 * ks, hypot(n.size.width, n.size.height) * 0.5 + 6 * ks)
         let halo = SKShapeNode(circleOfRadius: rh)
@@ -1222,24 +1218,38 @@ final class SceneJeu: SKScene {
         }
     }
 
-    /// La pastille rouge d'une app de rechange (comme un badge de notification), avec un « + » : un membre.
-    private func pastilleMembre() -> SKNode {
-        let r = 13 * ks
-        let rond = SKShapeNode(circleOfRadius: r)
-        rond.fillColor = NSColor(srgbRed: 1, green: 0.23, blue: 0.19, alpha: 1)
-        rond.strokeColor = .white
-        rond.lineWidth = 1.5 * ks
-        rond.position = CGPoint(x: 18 * ks, y: 18 * ks)
-        rond.zPosition = 2
-        let trait = CGMutablePath()
-        trait.move(to: CGPoint(x: -r * 0.5, y: 0)); trait.addLine(to: CGPoint(x: r * 0.5, y: 0))
-        trait.move(to: CGPoint(x: 0, y: -r * 0.5)); trait.addLine(to: CGPoint(x: 0, y: r * 0.5))
-        let plus = SKShapeNode(path: trait)
-        plus.strokeColor = .white
-        plus.lineWidth = 2 * ks
-        plus.lineCap = .round
-        rond.addChild(plus)
-        return rond
+    /// Un membre de rechange : la même place vide en pointillés que sur le héros quand il vient de perdre un membre
+    /// (Erwan : « qu'on comprenne bien »), avec un « + », et le même battement. Un contour sombre sous les pointillés
+    /// blancs, pour un bureau clair comme sombre.
+    private func membreBonus() -> SKSpriteNode {
+        let t = 44 * ks
+        let n = SKSpriteNode(color: .clear, size: CGSize(width: t, height: t))
+        let forme = CGPath(roundedRect: CGRect(x: -t / 2, y: -t / 2, width: t, height: t), cornerWidth: t * 0.24, cornerHeight: t * 0.24,
+                           transform: nil)
+        let pointilles = forme.copy(dashingWithPhase: 0, lengths: [t * 0.13, t * 0.09])
+        let plus = CGMutablePath()
+        plus.move(to: CGPoint(x: -t * 0.22, y: 0)); plus.addLine(to: CGPoint(x: t * 0.22, y: 0))
+        plus.move(to: CGPoint(x: 0, y: -t * 0.22)); plus.addLine(to: CGPoint(x: 0, y: t * 0.22))
+        let fond = SKShapeNode(path: forme)
+        fond.fillColor = NSColor(white: 1, alpha: 0.16)
+        fond.strokeColor = .clear
+        n.addChild(fond)
+        let pouls = SKNode()
+        pouls.name = "pouls"
+        for (couleur, largeur) in [(NSColor(white: 0, alpha: 0.5), t * 0.12), (NSColor.white, t * 0.06)] {
+            let p = SKShapeNode(path: pointilles)
+            p.strokeColor = couleur
+            p.lineWidth = largeur
+            p.lineCap = .round
+            pouls.addChild(p)
+            let c = SKShapeNode(path: plus)
+            c.strokeColor = couleur
+            c.lineWidth = largeur * 1.7
+            c.lineCap = .round
+            pouls.addChild(c)
+        }
+        n.addChild(pouls)
+        return n
     }
 
     /// Un bonus pour tes curseurs : le curseur tel que le boost le rend (géant, dans un viseur, la roue, le bazooka en
