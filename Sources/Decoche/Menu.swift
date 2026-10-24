@@ -7,7 +7,7 @@ import AppKit
 /// ↑ ↓ (ou Z S) pour choisir, espace ou entrée pour valider ; la souris marche aussi (survol et clic).
 /// Le dessin est celui d'Erwan (Figma, 24/10, cadre 34:83, à ×2) : le titre et la phrase à gauche, l'icône à droite ;
 /// la difficulté dans un rail arrondi ; des boutons en gélule pleine largeur, titre et raccourci centrés ; en bas, un
-/// filet et « Touche à connaitre » au-dessus des commandes.
+/// filet et « Touches à connaître » au-dessus des commandes.
 final class MenuPause: NSVisualEffectView {
     enum Choix {
         case jouer, reprendre, rejouer, recommencer, fermer
@@ -42,7 +42,7 @@ final class MenuPause: NSVisualEffectView {
     private let sousTitre = NSTextField(labelWithString: "")
     private let difficulte = Segments(Difficulte.allCases.map(\.titre))
     private let filet = NSView()
-    private let aTitre = NSTextField(labelWithString: "TOUCHE À CONNAITRE")
+    private let aTitre = NSTextField(labelWithString: "TOUCHES À CONNAÎTRE")
     private let aide = NSTextField(labelWithString: Clavier.aide)
     /// Les mesures du dessin d'Erwan, divisées par deux.
     private let largeur: CGFloat = 396, marge: CGFloat = 28, ecart: CGFloat = 16
@@ -117,7 +117,7 @@ final class MenuPause: NSVisualEffectView {
             lignes.append(l)
             y -= ligne + 6
         }
-        // le pied : un filet, « Touche à connaitre », les commandes
+        // le pied : un filet, « Touches à connaître », les commandes
         let basPied: CGFloat = 22
         filet.frame = NSRect(x: marge, y: basPied + pied - 0.5, width: interieur, height: 0.5)
         aTitre.frame = NSRect(x: marge, y: basPied + pied - 12 - 14, width: interieur, height: 14)
