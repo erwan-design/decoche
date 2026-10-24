@@ -176,13 +176,14 @@ func fenetre(_ ctx: CGContext, _ r: CGRect, titre: String, u: CGFloat) -> CGRect
 func plein(_ ctx: CGContext, _ i: CGImage, _ r: CGRect = CGRect(x: 0, y: 0, width: W, height: H)) { ctx.draw(i, in: r) }
 
 // MARK: Les visuels
-// Les sources : des instants choisis parmi les séries de la vitrine (build/vitrine/neutre ; le robot joue au hasard, voir
-// le README), avec la région gardée, en points de l'écran.
+// Les sources : des instants choisis parmi les séries de la vitrine (build/vitrine/neutre, et build/vitrine/v4 depuis les
+// retouches du 24/10 : curseurs réduits, halo bleu des bonus, mort en gélatine ; le robot joue au hasard, voir le README),
+// avec la région gardée, en points de l'écran.
 
 /// 1. Plein cadre : ton bureau, l'encoche et son monstre, le héros sur le Dock ; le logotype ; une notification.
 func monstre() {
     let ctx = toile()
-    plein(ctx, image("v3/u-53.png"))
+    plein(ctx, image("v4/u-41.png"))
     let logo = NSImage(contentsOfFile: "Ressources/marque/decoche-logo-couleur.png")!
     let lw: CGFloat = 1300, lh = lw * logo.size.height / logo.size.width
     dessiner(ctx, logo, CGRect(x: (W - lw) / 2, y: 930, width: lw, height: lh))
@@ -223,7 +224,7 @@ func heros() {
 /// 3. Le héros et ses curseurs, sur un bureau graphite ; Spotlight : « Décoche tes curseurs ».
 func curseurs() {
     let ctx = toile()
-    plein(ctx, region(image("neutre/c-graph-02-46s.png"), 300, 0, 720, 450))
+    plein(ctx, region(image("v4/c-graph-55.png"), 360, 0, 720, 450))
     let u: CGFloat = 3.1
     let l = 560 * u, x = (W - l) / 2, haut = H - 140
     verre(ctx, CGRect(x: x, y: haut - 54 * u, width: l, height: 54 * u), rayon: 27 * u, voile: 0.84)
@@ -256,7 +257,7 @@ func curseurs() {
 /// 4. Gros plan sur la pluie d'apps et leurs ombres sur le Dock ; une alerte : « Le monstre veut te lancer 12 apps. »
 func apps() {
     let ctx = toile()
-    plein(ctx, region(image("neutre/p-pluie-2.png"), 300, 0, 720, 450))
+    plein(ctx, region(image("v4/p-pluie-3.png"), 300, 0, 720, 450))
     alerte(ctx, titre: "Le monstre veut te lancer 12 apps.", message: "Saute, esquive, casse-les au vol.", boutons: ("Esquiver", "Sauter"),
            centre: CGPoint(x: W / 2 + 330, y: H - 520), u: 3.2)
     ecrire(ctx, "04-apps")
@@ -271,10 +272,10 @@ func boosts() {
     let r = CGRect(x: (W - 900 * u) / 2, y: 120, width: 900 * u, height: 600 * u)
     let c = fenetre(ctx, r, titre: "Booste tes curseurs", u: u)
     let items: [(String, String, CGImage)] = [
-        ("Curseur géant", "trois fois plus fort", region(image("neutre/b-geant-58.png"), 345, 60, 480, 300)),
-        ("Viseur", "ils te reviennent seuls", region(image("neutre/c-graph-01-29s.png"), 240, 100, 480, 300)),
-        ("Roue multicolore", "il rame 3 s", region(image("neutre/b-roue-58.png"), 480, 600, 480, 300)),
-        ("Bazooka", "5 coups et le souffle", region(image("neutre/b-bazooka-22.png"), 345, 360, 480, 300))]
+        ("Curseur géant", "trois fois plus fort", region(image("v4/b-geant-40.png"), 460, 600, 480, 300)),
+        ("Viseur", "ils te reviennent seuls", region(image("v4/gv-24.png"), 324, 60, 480, 300)),
+        ("Roue multicolore", "il rame 3 s", region(image("v4/b-roue-22.png"), 480, 600, 480, 300)),
+        ("Bazooka", "5 coups et le souffle", region(image("v4/b-bazooka-58.png"), 500, 580, 480, 300))]
     let lv: CGFloat = 320 * u, hv: CGFloat = lv * 300 / 480, gx: CGFloat = 56 * u
     let x0 = c.midX - lv - gx / 2
     for (n, (nom, d, im)) in items.enumerated() {
@@ -303,7 +304,7 @@ func boosts() {
 func fins() {
     let ctx = toile()
     plein(ctx, region(image("neutre/d-1.4.png"), 920, 0, 360, 450), CGRect(x: 0, y: 0, width: W / 2, height: H))
-    plein(ctx, region(image("neutre/v-1.6.png"), 560, 0, 360, 450), CGRect(x: W / 2, y: 0, width: W / 2, height: H))
+    plein(ctx, region(image("v4/ko-2.7.png"), 565, 0, 360, 450), CGRect(x: W / 2, y: 0, width: W / 2, height: H))
     ctx.setFillColor(CGColor(gray: 0, alpha: 0.85))
     ctx.fill(CGRect(x: W / 2 - 3, y: 0, width: 6, height: H))
     alerte(ctx, titre: "À la corbeille…", message: "Plus un membre : ta tête file à la Corbeille.", boutons: ("Fermer", "Rejouer"),
