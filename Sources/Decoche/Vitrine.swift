@@ -9,6 +9,7 @@ import SpriteKit
 ///
 ///   Decoche --vitrine f.png --fond build/vitrine/fonds/crepuscule.png [--echelle 2] [--secondes 30]
 ///           [--fin 1.3] [--passif] [--boost geant|viseur|roue|bazooka [--avant 2.5]]
+///           [--bonus geant|viseur|roue|bazooka|plus|membre]
 enum Vitrine {
     /// Le Dock imposé pendant la vitrine (sinon celui du Mac) : ses apps et la taille de ses icônes.
     static var apps: [String]?
@@ -45,7 +46,12 @@ enum Vitrine {
             scene.simulerFin(apres: x)
         } else {
             let t = valeur("--secondes").flatMap { Double($0) } ?? 20
-            if let b = valeur("--boost") {
+            if let b = valeur("--bonus") {
+                // un bonus posé sur le Dock juste avant l'image
+                scene.simuler(max(0, t - 0.35))
+                scene.poserBonus(b)
+                scene.simuler(min(t, 0.35))
+            } else if let b = valeur("--boost") {
                 // le boost ramassé juste avant l'image (--avant : combien de secondes avant ; sa bulle dure 1,5 s)
                 let avant = valeur("--avant").flatMap { Double($0) } ?? 2.5
                 scene.simuler(max(0, t - avant))

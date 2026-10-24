@@ -28,6 +28,8 @@ final class MenuPause: NSVisualEffectView {
     }
 
     var valider: ((Choix) -> Void)?
+    /// La difficulté choisie (le contrôle segmenté, à l'accueil et à la fin).
+    var changerDifficulte: ((Difficulte) -> Void)?
     private(set) var choisi = Choix.jouer
     private var choix: [Choix] = []
     private var lignes: [Ligne] = []
@@ -35,6 +37,8 @@ final class MenuPause: NSVisualEffectView {
     private let titre = NSTextField(labelWithString: "DÉCOCHE")
     private let sousTitre = NSTextField(labelWithString: "")
     private let aide = NSTextField(labelWithString: Clavier.aide)
+    private let difficulte = NSSegmentedControl(labels: Difficulte.allCases.map(\.titre), trackingMode: .selectOne, target: nil,
+                                                action: nil)
     private let largeur: CGFloat = 380
 
     init() {
@@ -53,19 +57,25 @@ final class MenuPause: NSVisualEffectView {
         aide.font = .systemFont(ofSize: 12, weight: .medium)
         aide.textColor = .tertiaryLabelColor
         aide.alignment = .center
-        for v in [icone, titre, sousTitre, aide] { addSubview(v) }
+        difficulte.target = self
+        difficulte.action = #selector(choixDifficulte)
+        difficulte.segmentStyle = .rounded
+        for v in [icone, titre, sousTitre, aide, difficulte] { addSubview(v) }
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
     /// Ouvre le menu sur ces choix (le premier est choisi), avec ce sous-titre ; le panneau prend la hauteur qu'il faut
-    /// et reste centré sur `centre`.
-    func montrer(_ texte: String, _ choix: [Choix], centre: NSPoint) {
+    /// et reste centré sur `centre`. Avec `difficulte`, le contrôle segmenté de la difficulté (avant une partie).
+    func montrer(_ texte: String, _ choix: [Choix], centre: NSPoint, difficulte d: Difficulte? = nil) {
         self.choix = choix
         sousTitre.stringValue = texte
         for l in lignes { l.removeFromSuperview() }
         lignes = []
-        let h: CGFloat = 26 + 72 + 8 + 30 + 20 + 18 + CGFloat(choix.count) * 50 + 34 + 34
+        difficulte.isHidden = d == nil
+        if let d { difficulte.selectedSegment = d.rawValue }
+        let segment: CGFloat = d == nil ? 0 : 28 + 18
+        let h: CGFloat = 26 + 72 + 8 + 30 + 20 + 18 + segment + CGFloat(choix.count) * 50 + 34 + 34
         setFrameSize(NSSize(width: largeur, height: h))
         setFrameOrigin(NSPoint(x: centre.x - largeur / 2, y: centre.y - h / 2))
         var y = h - 26
@@ -75,6 +85,13 @@ final class MenuPause: NSVisualEffectView {
         y -= 30
         sousTitre.frame = NSRect(x: 0, y: y - 20, width: largeur, height: 20)
         y -= 20 + 18
+        if d != nil {
+            difficulte.sizeToFit()
+            let l = max(difficulte.frame.width, largeur - 120)
+            for i in 0..<Difficulte.allCases.count { difficulte.setWidth((l - 8) / 3, forSegment: i) }
+            difficulte.frame = NSRect(x: (largeur - l) / 2, y: y - 28, width: l, height: 28)
+            y -= segment
+        }
         for c in choix {
             let l = Ligne(c, frame: NSRect(x: 28, y: y - 44, width: largeur - 56, height: 44))
             l.survol = { [weak self] in self?.choisir(c) }
@@ -90,6 +107,19 @@ final class MenuPause: NSVisualEffectView {
     func choisir(_ c: Choix) {
         choisi = c
         for l in lignes { l.choisie = l.choix == c }
+    }
+
+    /// ← → (ou Q D) dans le menu : la difficulté d'à côté, si elle est proposée.
+    func difficulteVoisine(_ d: Int) {
+        guard !difficulte.isHidden else { return }
+        let i = max(0, min(Difficulte.allCases.count - 1, difficulte.selectedSegment + d))
+        guard i != difficulte.selectedSegment else { return }
+        difficulte.selectedSegment = i
+        choixDifficulte()
+    }
+
+    @objc private func choixDifficulte() {
+        if let d = Difficulte(rawValue: difficulte.selectedSegment) { changerDifficulte?(d) }
     }
 
     func monter() { decaler(-1) }

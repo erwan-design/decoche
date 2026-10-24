@@ -182,7 +182,7 @@ func plein(_ ctx: CGContext, _ i: CGImage, _ r: CGRect = CGRect(x: 0, y: 0, widt
 /// 1. Plein cadre : ton bureau, l'encoche et son monstre, le héros sur le Dock ; le logotype ; une notification.
 func monstre() {
     let ctx = toile()
-    plein(ctx, image("neutre/c-clair-05-73s.png"))
+    plein(ctx, image("v3/u-53.png"))
     let logo = NSImage(contentsOfFile: "Ressources/marque/decoche-logo-couleur.png")!
     let lw: CGFloat = 1300, lh = lw * logo.size.height / logo.size.width
     dessiner(ctx, logo, CGRect(x: (W - lw) / 2, y: 930, width: lw, height: lh))

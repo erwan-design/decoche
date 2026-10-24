@@ -19,6 +19,7 @@ import SpriteKit
 ///           [--menu]                              … avec le menu d'échap par-dessus
 ///           [--fin 1.2] [--passif]                … 1,2 s après la fin de la partie (passif : le robot ne fait rien)
 ///   Decoche --vitrine f.png --fond …              une image pour le store, sur un MacBook à encoche (Vitrine.swift)
+///           [--difficulte facile|normal|difficile]  … (capture et vitrine) à cette difficulté, sans changer le choix enregistré
 final class FenetreBureau: NSWindow {
     override var canBecomeKey: Bool { true }
 }
@@ -35,6 +36,7 @@ final class Appli: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let args = CommandLine.arguments
+        Difficulte.depuisArguments()
         if let i = args.firstIndex(of: "--vitrine"), i + 1 < args.count {
             Vitrine.capturer(vers: args[i + 1])
             NSApp.terminate(nil)
@@ -68,6 +70,11 @@ final class Appli: NSObject, NSApplicationDelegate {
         conteneur.addSubview(vue)
         menu.isHidden = true
         menu.valider = { [weak self] c in self?.choix(c) }
+        menu.changerDifficulte = { [weak self] d in
+            // retenue pour la suite ; à l'accueil, la partie qui attend prend la nouvelle difficulté
+            Difficulte.actuelle = d
+            if self?.moment == .accueil { self?.nouvellePartie(accueil: true) }
+        }
         conteneur.addSubview(menu)
         f.contentView = conteneur
         vueJeu = vue
@@ -120,6 +127,8 @@ final class Appli: NSObject, NSApplicationDelegate {
             switch e.keyCode {
             case _ where Clavier.haut.contains(e.keyCode): menu.monter()
             case _ where Clavier.bas.contains(e.keyCode): menu.descendre()
+            case _ where Clavier.gauche.contains(e.keyCode): menu.difficulteVoisine(-1)
+            case _ where Clavier.droite.contains(e.keyCode): menu.difficulteVoisine(1)
             case 49, 36, 76: if !e.isARepeat { choix(menu.choisi) }
             case 53: if !e.isARepeat, moment == .pause { choix(.reprendre) }
             default: break
@@ -141,9 +150,9 @@ final class Appli: NSObject, NSApplicationDelegate {
         jeu.enPause = m == .pause
         let centre = NSPoint(x: fenetre.frame.width / 2, y: fenetre.frame.height / 2)
         switch m {
-        case .accueil: menu.montrer("Le monstre de l'encoche se défend.", [.jouer, .fermer], centre: centre)
+        case .accueil: menu.montrer("Le monstre de l'encoche se défend.", [.jouer, .fermer], centre: centre, difficulte: .actuelle)
         case .pause: menu.montrer("Pause", [.reprendre, .recommencer, .fermer], centre: centre)
-        case .fin: menu.montrer(jeu.bilan, [.rejouer, .fermer], centre: centre)
+        case .fin: menu.montrer(jeu.bilan, [.rejouer, .fermer], centre: centre, difficulte: .actuelle)
         }
         menu.alphaValue = 0
         menu.isHidden = false
@@ -309,7 +318,8 @@ final class Appli: NSObject, NSApplicationDelegate {
             // le menu d'échap au centre (sans le flou du verre, que seul l'écran sait faire : un voile sombre à la place)
             let m = MenuPause()
             let fini = scene.phase == .gagne || scene.phase == .perdu
-            m.montrer(fini ? scene.bilan : "Pause", fini ? [.rejouer, .fermer] : [.reprendre, .recommencer, .fermer], centre: .zero)
+            m.montrer(fini ? scene.bilan : "Pause", fini ? [.rejouer, .fermer] : [.reprendre, .recommencer, .fermer], centre: .zero,
+                      difficulte: fini ? .actuelle : nil)
             let rep = m.bitmapImageRepForCachingDisplay(in: m.bounds)!
             m.cacheDisplay(in: m.bounds, to: rep)
             let r = CGRect(x: (CGFloat(w) - m.bounds.width * k) / 2, y: (CGFloat(h) - m.bounds.height * k) / 2,

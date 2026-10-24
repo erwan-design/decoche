@@ -8,13 +8,15 @@
 // curseurs, un planté dans lui), finder-fusion (le noir coule sur le visage). Puis le 1 aussi : duel-nuit, duel-action
 // (en plein saut, trois curseurs), duel-gros-plan (plus grand, pour le 32 px), duel-jour. Le gros plan retenu, « trop
 // gentil » : gros-plan-menace (sourcils, dents), gros-plan-furieux (yeux rouges, ciel d'orage), gros-plan-ombre.
+// Erwan a choisi le gros plan d'origine (24/10), puis l'a voulu sur le fond neutre du bureau clair : duel-gros-plan-neutre,
+// l'icône par défaut.
 // Usage : swift outils/icone.swift Ressources [duel|finder|mascotte|finder-guette|finder-riposte|finder-fusion|toutes]
 //   une proposition → Ressources/icone-1024.png et Ressources/AppIcon.icns ; toutes → Ressources/propositions/*.png
 import AppKit
 
 let args = CommandLine.arguments
 let dossier = URL(fileURLWithPath: args.count > 1 ? args[1] : "Ressources")
-let choix = args.count > 2 ? args[2] : "duel-gros-plan"
+let choix = args.count > 2 ? args[2] : "duel-gros-plan-neutre"
 let S: CGFloat = 1024
 let espace = CGColorSpace(name: CGColorSpace.sRGB)!
 let cadre = CGRect(x: 100, y: 100, width: 824, height: 824)
@@ -175,10 +177,16 @@ func monstre(_ ctx: CGContext, encoche: CGFloat, tete: CGFloat, bas: CGFloat, ye
     }
 }
 
-func dock(_ ctx: CGContext, _ r: CGRect) {
+func dock(_ ctx: CGContext, _ r: CGRect, clair: Bool = false) {
     ctx.addPath(CGPath(roundedRect: r, cornerWidth: 30, cornerHeight: 30, transform: nil))
-    ctx.setFillColor(couleur(0xFFFFFF, 0.32))
+    ctx.setFillColor(couleur(0xFFFFFF, clair ? 0.62 : 0.32))
     ctx.fillPath()
+    if clair {
+        ctx.addPath(CGPath(roundedRect: r.insetBy(dx: 1.5, dy: 1.5), cornerWidth: 30, cornerHeight: 30, transform: nil))
+        ctx.setStrokeColor(couleur(0x000000, 0.1))
+        ctx.setLineWidth(3)
+        ctx.strokePath()
+    }
     let n = 5, cote = r.height - 32
     let pas = (r.width - 52 - cote) / CGFloat(n - 1)
     for (i, c) in [0x34C759, 0xFF9F0A, 0x0A84FF, 0xFF375F, 0xBF5AF2].enumerated() {
@@ -361,6 +369,19 @@ func duelAction() -> CGImage {
 }
 
 /// Le gros plan : le monstre et le héros plus grands, pour se lire en petit.
+/// Le gros plan du duel sur le fond neutre du bureau clair de Décoche (Erwan, 24/10 : « mets à jour l'icône avec le fond
+/// neutre », après « le branding est trop coloré ») : le ciel gris, les collines grises ; la couleur ne vient que du héros.
+func duelGrosPlanNeutre() -> CGImage {
+    icone { ctx in
+        ciel(ctx, [0xC6CEDA, 0xD9DFE8, 0xEBEEF2, 0xF3F4F6], [0, 0.4, 0.78, 1])
+        collines(ctx, [(360, couleur(0xBCC4D0)), (270, couleur(0x9EA8B7))])
+        monstre(ctx, encoche: 175, tete: 245, bas: 610, yeux: 738, oeil: 44, regard: CGVector(dx: 0.5, dy: -0.85))
+        dock(ctx, CGRect(x: 150, y: 52, width: 724, height: 110), clair: true)
+        heros(ctx, x: 455, pied: 150, k: 1.3)
+        curseur(ctx, pointe: CGPoint(x: 618, y: 600), e: 9.5)
+    }
+}
+
 func duelGrosPlan() -> CGImage {
     icone { ctx in
         ciel(ctx, [0xFFB86B, 0xE77FA6, 0x6B5BC4, 0x23358F], [0, 0.4, 0.72, 1])
@@ -493,6 +514,7 @@ func ecrire(_ image: CGImage, _ cote: Int, _ url: URL) {
 let propositions: [String: () -> CGImage] = ["duel": duel, "finder": finderMordu, "mascotte": mascotte,
                                              "finder-guette": finderGuette, "finder-riposte": finderRiposte, "finder-fusion": finderFusion,
                                              "duel-nuit": duelNuit, "duel-action": duelAction, "duel-gros-plan": duelGrosPlan,
+                                             "duel-gros-plan-neutre": duelGrosPlanNeutre,
                                              "duel-jour": duelJour, "gros-plan-menace": grosPlanMenace,
                                              "gros-plan-furieux": grosPlanFurieux, "gros-plan-ombre": grosPlanOmbre]
 try? FileManager.default.createDirectory(at: dossier, withIntermediateDirectories: true)

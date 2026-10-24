@@ -25,6 +25,10 @@ Tes apps sont masquées au lancement (le bureau est dégagé) et reviennent quan
   d'artifice) : le résultat et le temps, **Rejouer**. **Fermer** (⌘W) partout : le jeu s'efface mais Décoche reste
   dans le Dock (« quitter ne devrait pas enlever l'app du Dock, juste fermer ») ; un clic sur son icône le rouvre sur
   l'accueil. ⌘Q quitte vraiment. Dans le menu : ↑ ↓ (ou Z S) et espace, ou la souris.
+- **La difficulté** (Erwan : « un segment control pour la difficulté ») : le contrôle segmenté du Mac dans le menu, à
+  l'accueil et à la fin (← → ou la souris), retenu d'une partie à l'autre (`Difficulte.swift`). Facile : 44 coups,
+  attaques plus espacées, laser chargé 1,2 s, bonus plus souvent ; Normal : 58 coups ; Difficile : 64 coups, attaques
+  plus serrées, laser chargé 0,6 s, bonus plus rares.
 - **Les bonus** ont leur halo doré (un anneau qui tourne). Les halos rouge (ses apps) et vert (tes membres perdus),
   essayés pour mieux les distinguer, ont été retirés : « j'aime pas du tout, c'était mieux avant ».
 - **Le jeu ne bloque jamais le Mac** (Erwan s'est retrouvé coincé le 24/10) : si tu cliques ailleurs, il s'efface,
@@ -53,14 +57,19 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   le Dock (tes curseurs, un membre perdu : aller les chercher est un risque) ; une pluie d'icônes, en colonnes avec un
   trou pour passer, leurs ombres sur le Dock pour le voir venir, et rien d'autre pendant ce temps (retour d'Erwan :
   « on a le sentiment que c'est impossible à éviter ») ; elles s'écrasent sur le Dock ; furieux, le rayon de
-  ses yeux balaie le Dock (à sauter). Les apps qui sortaient du Dock sont retirées (Erwan n'en était pas sûr).
+  ses yeux balaie le Dock, à sauter (Erwan : « dommage qu'il soit inéluctable ») : pendant la charge, une ligne
+  pointillée et des chevrons sur le Dock disent d'où il partira, toujours du bord le plus loin de toi ; il passe assez
+  lentement pour être sauté ; et un curseur dans sa tête pendant qu'il charge l'aveugle et l'annule (« Aveuglé ! »). Les apps qui sortaient du Dock sont retirées (Erwan n'en était pas sûr).
 - **Tes vies se voient sur toi** : chaque coup te fait perdre un membre, projeté loin sur le Dock. Pour qu'on voie
   qu'il se récupère (« on ne distingue pas que l'on peut récupérer un membre ») : posé, il se redresse et rebondit
   comme une app du Dock qui réclame ton attention, et ton héros garde sa place vide, une silhouette en pointillés qui
   pulse. Passe dessus pour le remettre, vite (il clignote, puis disparaît). **Sans jambes, tu te tasses sur le Dock**
   (plus lent, tu sautes moins haut) ; sans torse, la tête seule roule sur le Dock.
-- **Les boosts de tes curseurs** (Erwan : « les bonus, je parle de boosts de notre arme, des curseurs ») : une app de
-  ton Dock rebondit parfois avec une pastille rouge, comme une notification ; la pastille dit ce qu'elle donne ; passe
+- **Les boosts de tes curseurs** (Erwan : « les bonus, je parle de boosts de notre arme, des curseurs ») : un bonus
+  rebondit parfois sur ton Dock, dans son halo doré ; c'est le curseur lui-même, avec le dessin de son pouvoir (Erwan :
+  « au lieu de ressembler à des apps, ça devrait être directement les curseurs ») : un grand curseur, un curseur dans
+  une mire, la roue multicolore qui tourne, le curseur orange en feu, un curseur « +1 ». Ses apps à lui sont des
+  projectiles : on ne les confond plus. Seul le membre de rechange reste une app (ton corps est fait d'apps). Passe
   dessus. Tu lances toujours tes curseurs, et tu vas toujours les reprendre, mais ils changent :
   - **Curseur géant** (10 s), comme quand on secoue la souris sur Mac : deux fois plus gros, frappe 3 fois plus fort,
     casse n'importe quelle app d'un coup.
@@ -78,8 +87,8 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   animation ») : la Corbeille du Dock se soulève, la tête Finder vole en tournoyant et plonge dedans, la Corbeille
   tremble et se remplit, des boules de papier volent, avec le son du Mac « mettre à la corbeille » ; le monstre plisse
   les yeux, content de lui. **Gagné : « Encoche libérée »** (« le monstre tombe du notch ») : les yeux en croix, il se
-  détache de l'encoche (qui redevient nette), tombe sur le Dock, rebondit en s'aplatissant et éclate en recrachant tes
-  apps. Pour les voir sans jouer : `--capture f.png --fin 1.3` (`--passif` pour la défaite).
+  détache de l'encoche (qui redevient nette), tombe sur le Dock, rebondit en s'aplatissant, recrache tes apps et reste
+  là, KO, affaissé (Erwan : « il devrait rester dead sur le Dock »). Pour les voir sans jouer : `--capture f.png --fin 1.3` (`--passif` pour la défaite).
 
 ## Comment ça tient sur le vrai bureau
 
@@ -96,9 +105,10 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   `swift outils/icone.swift Ressources gros-plan-furieux`. Erwan penche pour le gros plan, « trop gentil » : versions
   gros-plan-menace, gros-plan-furieux, gros-plan-ombre. Attention : le visage du Finder est une marque d'Apple (risque
   de refus à la publication sur l'App Store).
-- L'icône, choisie par Erwan (24/10) : **le gros plan du duel** (`duel-gros-plan`, par défaut de
-  `swift outils/icone.swift Ressources`) : le monstre de l'encoche, au-dessus du héros (la vraie tête du Finder, le
-  corps en tuiles d'apps) qui lui lance un curseur, sur un ciel de fin de jour. Les versions plus méchantes
+- L'icône, choisie par Erwan (24/10) : **le gros plan du duel**, passé ensuite sur le fond neutre du bureau clair
+  (`duel-gros-plan-neutre`, par défaut de `swift outils/icone.swift Ressources`) : le monstre de l'encoche, au-dessus du
+  héros (la vraie tête du Finder, le corps en tuiles d'apps) qui lui lance un curseur ; le gros plan d'origine, sur son
+  ciel de fin de jour, reste dans les propositions. Les versions plus méchantes
   (gros-plan-menace, -furieux, -ombre) restent dans `Ressources/propositions/`.
 
 ## Pour vérifier sans rien afficher
@@ -111,7 +121,8 @@ Le robot joue, avec un temps de réaction humain (0,3 s) : il esquive, saute le 
 ses curseurs, ramasse les bonus, lance sous le monstre. La console donne l'état (curseurs en main, coups reçus, membres
 rattrapés, boost, bonus, apps en l'air) ; `--menu` ajoute le menu d'échap à l'image. Pour l'équilibre, mesurer des
 parties entières (`--fin 0.05` donne la durée du combat). Mesures (écran 3440 × 1440, 20 parties, 24/10) : il gagne 19
-fois sur 20, en 1 min 18 à 2 min 33 (médiane 1 min 45). Sans le copier-coller, le combat raccourcissait de 12 % (le
+fois sur 20, en 1 min 18 à 2 min 33 (médiane 1 min 45) ; puis, laser évitable et difficulté (15 parties chacune) :
+facile 15/15 (médiane 1 min 12), normal 15/15 (1 min 50), difficile 12/15 (2 min 31). `--difficulte` impose un niveau. Sans le copier-coller, le combat raccourcissait de 12 % (le
 viseur, plus souvent tiré, ramène les curseurs) : le monstre est passé de 52 à 58 coups. Le levier qui a le plus compté :
 une zone de touche juste (une app qui frôle ne touche pas).
 
