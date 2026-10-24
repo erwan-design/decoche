@@ -49,6 +49,7 @@ final class Appli: NSObject, NSApplicationDelegate {
             return
         }
         installerMenu()
+        installerChrono()
         let ecran = NSScreen.main ?? NSScreen.screens[0]
         let bureau = Bureau.charger(ecran, avecFond: false)
         self.bureau = bureau
@@ -73,7 +74,10 @@ final class Appli: NSObject, NSApplicationDelegate {
         menu.changerDifficulte = { [weak self] d in
             // retenue pour la suite ; à l'accueil, la partie qui attend prend la nouvelle difficulté
             Difficulte.actuelle = d
-            if self?.moment == .accueil { self?.nouvellePartie(accueil: true) }
+            if self?.moment == .accueil {
+                self?.nouvellePartie(accueil: true)
+                self?.menu.phrase(Record.accueil(d))
+            }
         }
         conteneur.addSubview(menu)
         f.contentView = conteneur
@@ -150,7 +154,7 @@ final class Appli: NSObject, NSApplicationDelegate {
         jeu.enPause = m == .pause
         let centre = NSPoint(x: fenetre.frame.width / 2, y: fenetre.frame.height / 2)
         switch m {
-        case .accueil: menu.montrer("Le monstre de l'encoche se défend.", [.jouer, .fermer], centre: centre, difficulte: .actuelle)
+        case .accueil: menu.montrer(Record.accueil(.actuelle), [.jouer, .fermer], centre: centre, difficulte: .actuelle)
         case .pause: menu.montrer("Pause", [.reprendre, .recommencer, .fermer], centre: centre)
         case .fin: menu.montrer(jeu.bilan, [.rejouer, .fermer], centre: centre, difficulte: .actuelle)
         }
@@ -183,6 +187,39 @@ final class Appli: NSObject, NSApplicationDelegate {
         case .fermer:
             fermer()
         }
+    }
+
+    // MARK: Le chrono, dans la barre des menus
+
+    /// Le chrono de la partie (Record.swift) : dans la vraie barre des menus, juste à droite de l'encoche où vit le
+    /// monstre. Il court pendant la partie, s'arrête à la fin et passe au rouge quand le record est dépassé ; son menu dit
+    /// le record à battre. Caché à l'accueil et quand le jeu est fermé.
+    private var chrono: NSStatusItem?
+    private var minuterie: Timer?
+
+    private func installerChrono() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.isVisible = false
+        let m = NSMenu()
+        m.addItem(NSMenuItem(title: "", action: nil, keyEquivalent: ""))
+        item.menu = m
+        chrono = item
+        minuterie = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.majChrono() }
+        }
+    }
+
+    private func majChrono() {
+        guard let chrono else { return }
+        guard !ferme, let jeu, let s = jeu.chronoSecondes else { chrono.isVisible = false; return }
+        chrono.isVisible = true
+        let record = jeu.recordSecondes
+        let depasse = record.map { s > $0 } ?? false
+        chrono.button?.attributedTitle = NSAttributedString(string: Record.chrono(s), attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium),
+            .foregroundColor: depasse ? NSColor.systemRed : NSColor.labelColor])
+        chrono.menu?.items.first?.title = record.map { "Record à battre (\(jeu.difficulte.titre)) : \(Record.duree($0))" }
+            ?? "Pas encore de record (\(jeu.difficulte.titre))"
     }
 
     // MARK: Fermer sans quitter

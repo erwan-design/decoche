@@ -89,6 +89,9 @@ final class MenuPause: NSVisualEffectView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Change la phrase sous le titre (l'objectif de la difficulté choisie, à l'accueil).
+    func phrase(_ texte: String) { sousTitre.stringValue = texte }
+
     /// Ouvre le menu sur ces choix (le premier est choisi), avec ce sous-titre ; le panneau prend la hauteur qu'il faut
     /// et reste centré sur `centre`. Avec `difficulte`, le contrôle segmenté de la difficulté (avant une partie).
     func montrer(_ texte: String, _ choix: [Choix], centre: NSPoint, difficulte d: Difficulte? = nil) {

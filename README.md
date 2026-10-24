@@ -26,12 +26,22 @@ Tes apps sont masquées au lancement (le bureau est dégagé) et reviennent quan
   dans le Dock (« quitter ne devrait pas enlever l'app du Dock, juste fermer ») ; un clic sur son icône le rouvre sur
   l'accueil. ⌘Q quitte vraiment. Dans le menu : ↑ ↓ (ou Z S) et espace, ou la souris.
 - **La difficulté** (Erwan : « un segment control pour la difficulté ») : le contrôle segmenté du Mac dans le menu, à
-  l'accueil et à la fin (← → ou la souris), retenu d'une partie à l'autre (`Difficulte.swift`). Facile : 38 coups,
-  attaques plus espacées, laser chargé 1,2 s, bonus plus souvent ; Normal : 50 coups ; Difficile : 55 coups, attaques
-  plus serrées, laser chargé 0,6 s, bonus plus rares.
-- **Les bonus** ont leur halo bleu, le bleu du système (un anneau net, bordé de sombre pour se lire sur tous les
-  fonds, et un anneau en pointillés qui tourne) : il était doré et flou jusqu'au 24/10 (Erwan : « blury », « je
-  testerais bien en bleu couleur OS »). Le membre perdu, qui est aussi « à reprendre », a le même. Les halos rouge (ses
+  l'accueil et à la fin (← → ou la souris), retenu d'une partie à l'autre (`Difficulte.swift`). Facile : 30 coups,
+  attaques plus espacées, laser chargé 1,2 s, bonus plus souvent ; Normal : 40 coups ; Difficile : 44 coups, attaques
+  plus serrées, laser chargé 0,6 s, bonus plus rares (vie baissée le 24/10 quand le monstre a grandi, pour garder la
+  durée : robot, 15 parties, facile 1 min 07, normal 15/15 en 1 min 54, difficile 12/15 en 2 min 47).
+- **Le record** (Erwan, 24/10 : « un système de score, dans le sens un record, quelque chose qui représente un
+  objectif » ; `Record.swift`) : l'objectif, c'est le chrono. Ton meilleur temps pour libérer l'encoche, gardé pour
+  chaque difficulté ; avant ta première victoire, ta meilleure tentative (la plus grosse part de sa vie retirée). Le
+  chrono court dans la vraie barre des menus, juste à droite de l'encoche où vit le monstre, et passe au rouge quand tu
+  dépasses ton record (son menu le rappelle) ; « Record à battre : 1 min 46 » au début du combat ; l'accueil dit
+  l'objectif de la difficulté choisie, la fin dit l'écart (« Nouveau record : 1 min 40, 6 s de mieux », « Il lui
+  restait 28 % : ta meilleure tentative »). Pourquoi le temps : un combat de boss se mesure au temps qu'on met à le
+  gagner (oser rester dessous, rattraper au vol, prendre les bons bonus), et le chrono est un objet du Mac.
+- **Les bonus** ont leur bulle, dessinée par Erwan (24/10, Figma 129:293) : un disque de verre sombre dont le bord
+  s'éclaire, une piste grise et une barre en bleu système qui se vide depuis midi, le temps qu'il reste avant qu'il
+  s'en aille (9 s : « le côté éphémère du bonus »). Avant : un halo doré et flou, puis un anneau bleu (Erwan :
+  « blury », « je testerais bien en bleu couleur OS »). Le membre perdu, qui est aussi « à reprendre », a la même. Les halos rouge (ses
   apps) et vert (tes membres perdus), essayés pour mieux les distinguer, ont été retirés : « j'aime pas du tout, c'était
   mieux avant ».
 - **Le jeu ne bloque jamais le Mac** (Erwan s'est retrouvé coincé le 24/10) : si tu cliques ailleurs, il s'efface,
@@ -55,9 +65,12 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   deux coups). Sous tes pieds, tes curseurs : pleins en main, pâles quand ils sont partis. Ils ont rapetissé d'un
   quart le 24/10 (Erwan : « diminuer un peu la taille des curseurs ») ; la touche se juge à la pointe, avec une portée
   fixe, donc l'équilibre n'a pas bougé (15/15 en 1 min 53) ; les bonus gardent l'ancienne taille, pour se lire de loin.
-- **Le monstre** fait corps avec l'encoche (taille fixe). Il sort pour attaquer, puis se cache ; caché, il ne laisse
-  qu'un liseré noir sous l'encoche, avec ses yeux (l'encoche d'un MacBook n'a pas de pixels). Trop touché, il rentre
-  plus tôt. Trois colères selon sa vie (50 coups de curseur en normal). Il est vivant (Erwan : « plus organique dans ses gestes, son
+- **Le monstre** fait corps avec l'encoche, dessiné par Erwan (24/10, Figma 124:214, en rouge le masque de
+  l'encoche), à la taille de l'encoche : caché, une goutte qui perle sous l'encoche (des épaules concaves, comme un
+  liquide), les yeux rapprochés ; sorti, un cou qui descend, des flancs à peine bombés, le fond rond un peu à gauche, les
+  yeux cerclés de noir à cheval sur ses flancs ; une bouche rouge à deux crocs. Le jeu passe d'un dessin à l'autre selon
+  sa sortie (les deux contours échantillonnés en 96 points). Il sort pour attaquer, puis se cache. Trop touché, il rentre
+  plus tôt. Trois colères selon sa vie (40 coups de curseur en normal). Il est vivant (Erwan : « plus organique dans ses gestes, son
   comportement et sa mort ») : une chair à ressorts par-dessus la logique du jeu. Il sort en dépassant un peu sa course
   et se rattrape, se laisse aspirer en rentrant, respire (deux souffles mêlés, à volume constant), se penche vers toi avec
   retard, se ramasse avant de cracher puis se jette en avant ; touché, il se recroqueville, pâlit, plisse les yeux et
@@ -78,14 +91,14 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   qu'il se récupère (« on ne distingue pas que l'on peut récupérer un membre ») : posé, il se redresse et rebondit
   comme une app du Dock qui réclame ton attention, et ton héros garde sa place vide, une silhouette en pointillés qui
   pulse. Et parce qu'« on distingue mal que l'on peut récupérer un membre » (Erwan) : dès qu'il est projeté, il a le
-  halo bleu des bonus, un anneau qui se vide (3,2 s pour le reprendre), et un fil en pointillés, fin et pâle (Erwan :
+  bulle des bonus, sa barre qui se vide (3,2 s pour le reprendre), et un fil en pointillés, fin et pâle (Erwan :
   « plus transparent, discret »), le relie à sa place vide sur le héros ; les deux premières fois, une bulle le dit : « Reprends ton bras ! ». Passe dessus pour le remettre, vite
   (il clignote, puis disparaît). **Sans jambes, tu te tasses sur le Dock**
   (plus lent, tu sautes moins haut) ; sans torse, la tête seule roule sur le Dock.
 - **Les boosts de tes curseurs** (Erwan : « les bonus, je parle de boosts de notre arme, des curseurs ») : un bonus
-  rebondit parfois sur ton Dock, dans son halo bleu ; c'est le curseur lui-même, avec le dessin de son pouvoir (Erwan :
+  rebondit parfois sur ton Dock, dans sa bulle ; c'est le curseur lui-même, avec le dessin de son pouvoir (Erwan :
   « au lieu de ressembler à des apps, ça devrait être directement les curseurs ») : un grand curseur, un curseur dans
-  une mire, la roue multicolore qui tourne, le curseur orange en feu, un curseur « +1 ». Ses apps à lui sont des
+  une mire, la roue multicolore qui tourne, le curseur en feu, un curseur « +1 ». Ses apps à lui sont des
   projectiles : on ne les confond plus. Le membre de rechange est la place vide en pointillés, comme sur le héros quand
   il vient de perdre un membre, avec un « + » et le même battement (Erwan : « qu'on comprenne bien »). Passe dessus. Tu lances toujours tes curseurs, et tu vas toujours les reprendre, mais ils changent :
   - **Curseur géant** (10 s), comme quand on secoue la souris sur Mac : deux fois plus gros, frappe 3 fois plus fort,
@@ -96,9 +109,10 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
     mais lancée droit : à toi de viser (Erwan : la roue et le viseur se ressemblaient, tous deux allaient le chercher ;
     le viseur vise pour toi, la roue est le coup d'adresse) ; s'il la prend, il rame 3 s, figé dehors ; elle retombe en
     curseur normal.
-  - **Curseur bazooka**, le bonus ++ (retour d'Erwan), plus rare, pastille dorée : 2 roquettes ; il part lentement,
+  - **Curseur bazooka**, le bonus ++ (retour d'Erwan), plus rare : le curseur en feu dessiné par Erwan (bordé d'un
+    dégradé rouge, or, orange, ses flammes derrière lui ; plus de pastille « ++ »), lancé tel quel : 2 roquettes ; il part lentement,
     accélère, explose au premier contact : 5 coups d'un coup, et toutes ses apps alentour cassées.
-  - **+1** : un curseur de plus pour 15 s (Erwan : « le 4e curseur devrait être temporaire »), doré sous tes pieds, qui
+  - **+1** (une pastille ronde et rouge, dessinée par Erwan) : un curseur de plus pour 15 s (Erwan : « le 4e curseur devrait être temporaire »), doré sous tes pieds, qui
     clignote ses 3 dernières secondes ; à la fin, un curseur en main s'efface (ou un planté, ou le prochain qui revient).
     Et le **membre de rechange**, s'il t'en manque un.
 

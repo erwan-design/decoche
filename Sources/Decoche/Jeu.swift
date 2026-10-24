@@ -132,6 +132,10 @@ final class SceneJeu: SKScene {
     private var chargesMax = 1
     private let jauge = SKShapeNode()
     private let texCurseur = SceneJeu.curseur()
+    /// Le curseur en feu du bazooka (Erwan, 24/10) : le bonus, et la roquette lancée.
+    private let texFeu = SceneJeu.curseurFeu()
+    /// Le verre de la bulle des bonus.
+    private let texBulle = SceneJeu.verreBulle()
     private let texRoue = SceneJeu.roue()
 
     // MARK: Le monstre
@@ -139,6 +143,8 @@ final class SceneJeu: SKScene {
     private let yeux = [SKShapeNode(), SKShapeNode()]
     private let pupilles = [SKShapeNode(), SKShapeNode()]
     private let gueule = SKShapeNode()
+    /// Ses deux crocs (Erwan, 24/10), en haut de la bouche.
+    private let dents = SKShapeNode()
     private let barreFond = SKShapeNode()
     private let barrePV = SKShapeNode()
     private var etat = Etat.cache
@@ -238,9 +244,16 @@ final class SceneJeu: SKScene {
         let noeud: SKSpriteNode
         let x: CGFloat
         let contenu: Contenu
+        /// Sa bulle : son rayon, et la barre du temps qu'il lui reste.
+        let rayon: CGFloat
+        let barre: SKShapeNode
         var t: Double = 0
-        init(_ n: SKSpriteNode, _ x: CGFloat, _ c: Contenu) { noeud = n; self.x = x; contenu = c }
+        init(_ n: SKSpriteNode, _ x: CGFloat, _ c: Contenu, rayon: CGFloat, barre: SKShapeNode) {
+            noeud = n; self.x = x; contenu = c; self.rayon = rayon; self.barre = barre
+        }
     }
+    /// Un bonus ne reste que 9 s sur le Dock (sa barre le montre).
+    private let dureeBonus = 9.0
     private var bonus: Bonus?
     /// Pour la vitrine : le prochain bonus, imposé.
     private var bonusImpose: Contenu?
@@ -305,6 +318,10 @@ final class SceneJeu: SKScene {
         gueule.strokeColor = .clear
         gueule.zPosition = 11
         addChild(gueule)
+        dents.fillColor = .white
+        dents.strokeColor = .clear
+        dents.zPosition = 11.5
+        addChild(dents)
         rayon.strokeColor = rouge
         rayon.lineWidth = 5
         rayon.glowWidth = 6
@@ -440,7 +457,11 @@ final class SceneJeu: SKScene {
             // il ouvre les yeux sous l'encoche, puis il sort
             guet = min(1, guet + CGFloat(dt / 0.4))
             if phaseDepuis > 0.9 { sortie = min(1, sortie + CGFloat(dt / 0.6)) }
-            if phaseDepuis > 1.7 { changer(.combat); etat = .dehors; etatDepuis = 0; dureeEtat = 2.6 }
+            if phaseDepuis > 1.7 {
+                changer(.combat); etat = .dehors; etatDepuis = 0; dureeEtat = 2.6
+                // l'objectif, dit au début du combat (Record.swift)
+                if !robot, let r = Record.temps(niveau) { dire("Record à battre : \(Record.duree(r))", or, pendant: 2.2) }
+            }
         case .combat:
             extrasAvance()
             piloter(dt)
@@ -500,12 +521,24 @@ final class SceneJeu: SKScene {
         finie?()
     }
 
-    /// Le résultat, pour le menu de fin.
+    /// La partie finie, face au record (Record.swift).
+    private var resultat: Record.Resultat?
+
+    /// Le résultat, pour le menu de fin : le temps, et l'objectif atteint ou pas.
     var bilan: String {
+        if let resultat { return Record.bilan(resultat) }
         let t = Int((fin ?? temps) - debut)
-        let duree = t >= 60 ? "\(t / 60) min \(String(format: "%02d", t % 60))" : "\(t) s"
-        return phase == .gagne ? "Encoche libérée en \(duree)" : "À la corbeille, après \(duree) de combat"
+        return phase == .gagne ? "Encoche libérée en \(Record.duree(t))" : "À la corbeille, après \(Record.duree(t)) de combat"
     }
+
+    /// Le chrono de la partie, en secondes (nil avant « Jouer ») ; il s'arrête à la fin.
+    var chronoSecondes: Int? { phase == .accueil ? nil : Int((fin ?? temps) - debut) }
+
+    /// Le record de la difficulté de cette partie, s'il y en a un.
+    var recordSecondes: Int? { Record.temps(niveau) }
+
+    /// La difficulté de cette partie.
+    var difficulte: Difficulte { niveau }
     private func differer(_ t: Double, _ f: @escaping () -> Void) { differes.append((t, f)) }
 
     // MARK: Le montage du héros
@@ -603,10 +636,9 @@ final class SceneJeu: SKScene {
         let echelle: CGFloat = s == .geant ? 2.2 : (s == .bazooka ? 1.6 : 1)
         let taille = s == .roue ? CGSize(width: 40 * ks, height: 40 * ks)
             : CGSize(width: tailleCurseur.width * echelle, height: tailleCurseur.height * echelle)
-        let n = SKSpriteNode(texture: s == .roue ? texRoue : texCurseur, size: taille)
+        let n = SKSpriteNode(texture: s == .roue ? texRoue : (s == .bazooka ? texFeu : texCurseur), size: taille)
         n.position = p
         n.zPosition = 28
-        if s == .bazooka { n.color = orange; n.colorBlendFactor = 0.6 }
         addChild(n)
         let c = Curseur(n, v, s, taille)
         orienter(c)
@@ -1150,16 +1182,16 @@ final class SceneJeu: SKScene {
         if let b = bonus {
             b.t += dt
             // les rebonds du Dock : de plus en plus bas
-            let saut = abs(sin(CGFloat(b.t) * 5.5)) * 46 * ks * CGFloat(max(0.35, 1 - b.t / 9))
-            b.noeud.position = CGPoint(x: b.x, y: sol + b.noeud.size.height * 0.5 + saut)
-            b.noeud.childNode(withName: "tourne")?.zRotation -= CGFloat(dt) * 2
+            let saut = abs(sin(CGFloat(b.t) * 5.5)) * 46 * ks * CGFloat(max(0.35, 1 - b.t / dureeBonus))
+            b.noeud.position = CGPoint(x: b.x, y: sol + max(b.noeud.size.height * 0.5, b.rayon * 1.05) + saut)
+            vider(b.barre, rayon: b.rayon, reste: CGFloat(max(0, 1 - b.t / dureeBonus)))
             b.noeud.childNode(withName: "roue")?.zRotation -= CGFloat(dt) * 7
             b.noeud.childNode(withName: "pouls")?.alpha = 0.6 + 0.4 * sin(CGFloat(b.t) * 7.8)
             if abs(hx - b.x) < 44 * ks, hy < sol + 120 * ks {
                 ramasser(b.contenu)
                 b.noeud.removeFromParent()
                 bonus = nil
-            } else if b.t > 9 {
+            } else if b.t > dureeBonus {
                 b.noeud.removeFromParent()
                 bonus = nil
             }
@@ -1190,28 +1222,12 @@ final class SceneJeu: SKScene {
         let n: SKSpriteNode
         if case .membre = contenu { n = membreBonus() } else { n = curseurBonus(contenu) }
         n.zPosition = 29
-        let rh = max(30 * ks, hypot(n.size.width, n.size.height) * 0.5 + 6 * ks)
-        // net, sans lueur ; bordé de sombre pour se lire sur tous les fonds (un bleu sur un bureau bleu)
-        let halo = SKShapeNode(circleOfRadius: rh)
-        halo.strokeColor = bleu
-        halo.lineWidth = 3 * ks
-        halo.zPosition = -1
-        let bordure = SKShapeNode(circleOfRadius: rh)
-        bordure.strokeColor = NSColor(white: 0, alpha: 0.22)
-        bordure.lineWidth = 5 * ks
-        bordure.zPosition = -0.1
-        halo.addChild(bordure)
-        n.addChild(halo)
-        let rt = rh + 7 * ks
-        let tourne = SKShapeNode(path: CGPath(ellipseIn: CGRect(x: -rt, y: -rt, width: 2 * rt, height: 2 * rt), transform: nil)
-            .copy(dashingWithPhase: 0, lengths: [7 * ks, 6 * ks]))
-        tourne.strokeColor = bleu
-        tourne.lineWidth = 2 * ks
-        tourne.zPosition = -1
-        tourne.name = "tourne"
-        n.addChild(tourne)
+        // sa bulle (Erwan, 24/10, Figma 129:293) : le curseur y tient comme dans le dessin (l'anneau à 0,875 de sa
+        // hauteur) ; la barre bleue dit qu'il est éphémère
+        let R = max(34 * ks, max(n.size.width, n.size.height) * 0.875)
+        let barre = bulle(dans: n, rayon: R)
         addChild(n)
-        bonus = Bonus(n, x, contenu)
+        bonus = Bonus(n, x, contenu, rayon: R, barre: barre)
     }
 
     /// Pour la vitrine (Vitrine.swift) : ce bonus apparaît sur le Dock, tout de suite (geant, viseur, roue, bazooka,
@@ -1292,6 +1308,36 @@ final class SceneJeu: SKScene {
         return n
     }
 
+    /// La bulle d'Erwan, autour d'un bonus ou d'un membre perdu : un disque de verre sombre dont le bord s'éclaire, une
+    /// piste grise et, en bleu système, le temps qu'il reste. Proportions du dessin : l'anneau (rayon `R`, au milieu de
+    /// son épaisseur) fait 9 % de `R` d'épaisseur, le disque s'arrête juste avant. Rend la barre, à vider à chaque image.
+    private func bulle(dans n: SKNode, rayon R: CGFloat) -> SKShapeNode {
+        let ep = max(3 * ks, R * 0.089)
+        let disque = SKSpriteNode(texture: texBulle, size: CGSize(width: 2 * R * 0.887, height: 2 * R * 0.887))
+        disque.zPosition = -2
+        n.addChild(disque)
+        let piste = SKShapeNode(circleOfRadius: R)
+        piste.strokeColor = NSColor(white: 0.5, alpha: 0.45)
+        piste.lineWidth = ep
+        piste.zPosition = -1
+        n.addChild(piste)
+        let barre = SKShapeNode()
+        barre.strokeColor = bleu
+        barre.lineWidth = ep
+        barre.lineCap = .butt
+        barre.zPosition = -0.5
+        n.addChild(barre)
+        vider(barre, rayon: R, reste: 1)
+        return barre
+    }
+
+    /// La barre du temps qui reste : un arc bleu depuis midi, dans le sens des aiguilles d'une montre, qui se vide.
+    private func vider(_ barre: SKShapeNode, rayon R: CGFloat, reste: CGFloat) {
+        let arc = CGMutablePath()
+        arc.addArc(center: .zero, radius: R, startAngle: .pi / 2, endAngle: .pi / 2 - max(0.002, reste) * 2 * .pi, clockwise: true)
+        barre.path = arc
+    }
+
     /// Un bonus pour tes curseurs : le curseur tel que le boost le rend (géant, dans un viseur, la roue, le bazooka en
     /// feu), ou un curseur de plus avec son « +1 ». Le nœud a la taille du dessin (pour les rebonds sur le Dock).
     private func curseurBonus(_ c: Contenu) -> SKSpriteNode {
@@ -1300,28 +1346,11 @@ final class SceneJeu: SKScene {
         func curseur(_ k: CGFloat) -> SKSpriteNode {
             SKSpriteNode(texture: texCurseur, size: CGSize(width: base.width * k, height: base.height * k))
         }
-        func etiquette(_ t: String, _ taille: CGFloat, _ fond: NSColor, en p: CGPoint) -> SKNode {
-            let l = SKLabelNode(text: t)
-            l.fontName = NSFont.systemFont(ofSize: taille, weight: .black).fontName
-            l.fontSize = taille
-            l.fontColor = .white
-            l.verticalAlignmentMode = .center
-            l.horizontalAlignmentMode = .center
-            let w = l.frame.width + taille * 0.7, h = taille * 1.35
-            let pastille = SKShapeNode(rect: CGRect(x: -w / 2, y: -h / 2, width: w, height: h), cornerRadius: h / 2)
-            pastille.fillColor = fond
-            pastille.strokeColor = .white
-            pastille.lineWidth = 1.5 * ks
-            pastille.position = p
-            pastille.zPosition = 2
-            pastille.addChild(l)
-            return pastille
-        }
         switch c {
         case .boost(.geant):
-            // le curseur géant : celui qu'on obtient en secouant la souris
-            let n = SKSpriteNode(color: .clear, size: CGSize(width: base.width * 2.1, height: base.height * 2.1))
-            n.addChild(curseur(2.1))
+            // le curseur géant : celui qu'on obtient en secouant la souris (un peu moins grand depuis qu'il a sa bulle)
+            let n = SKSpriteNode(color: .clear, size: CGSize(width: base.width * 1.8, height: base.height * 1.8))
+            n.addChild(curseur(1.8))
             return n
         case .boost(.viseur):
             // un curseur dans une mire : il ira le chercher
@@ -1354,30 +1383,29 @@ final class SceneJeu: SKScene {
             n.addChild(roue)
             return n
         case .boost(.bazooka):
-            // le bonus ++ : le curseur orange, pointe en haut comme une roquette, sa traînée de feu
-            let n = SKSpriteNode(color: .clear, size: CGSize(width: base.width * 1.6, height: base.height * 2.2))
-            let c = curseur(1.6)
-            c.color = orange
-            c.colorBlendFactor = 0.6
-            c.zRotation = .pi / 2 - SceneJeu.angleCurseur
-            c.position = CGPoint(x: 0, y: base.height * 0.3)
-            c.zPosition = 1
-            n.addChild(c)
-            for (i, (rayon, couleur)) in [(5.5, orange), (4.0, or), (2.8, orange)].enumerated() {
-                let f = SKShapeNode(circleOfRadius: CGFloat(rayon) * ks)
-                f.fillColor = couleur
-                f.strokeColor = .clear
-                f.position = CGPoint(x: 0, y: -base.height * 0.45 - CGFloat(i) * 9 * ks)
-                n.addChild(f)
-            }
-            n.addChild(etiquette("++", 11 * ks, or, en: CGPoint(x: base.width * 0.95, y: base.height * 0.75)))
+            // le bazooka, dessiné par Erwan (24/10) : le curseur en feu, bordé d'un dégradé rouge, or, orange, ses flammes
+            // derrière lui ; plus de pastille « ++ », le feu suffit
+            let n = SKSpriteNode(color: .clear, size: CGSize(width: base.width * 1.4, height: base.height * 1.4))
+            n.addChild(SKSpriteNode(texture: texFeu, size: n.size))
             return n
         default:
-            // un curseur de plus
+            // un curseur de plus, dessiné par Erwan (24/10) : une pastille ronde et rouge, « +1 », sur le haut du curseur
             let n = SKSpriteNode(color: .clear, size: CGSize(width: base.width * 1.4, height: base.height * 1.4))
             n.addChild(curseur(1.4))
-            n.addChild(etiquette("+1", 12 * ks, NSColor(srgbRed: 1, green: 0.23, blue: 0.19, alpha: 1),
-                                 en: CGPoint(x: base.width * 0.85, y: base.height * 0.55)))
+            let h = base.height * 1.4
+            let pastille = SKShapeNode(circleOfRadius: h * 0.215)
+            pastille.fillColor = NSColor(srgbRed: 254 / 255, green: 59 / 255, blue: 55 / 255, alpha: 1)
+            pastille.strokeColor = .clear
+            pastille.position = CGPoint(x: base.width * 1.4 * 0.06, y: h * 0.265)
+            pastille.zPosition = 2
+            let l = SKLabelNode(text: "+1")
+            l.fontName = NSFont.systemFont(ofSize: h * 0.214, weight: .black).fontName
+            l.fontSize = h * 0.214
+            l.fontColor = .white
+            l.verticalAlignmentMode = .center
+            l.horizontalAlignmentMode = .center
+            pastille.addChild(l)
+            n.addChild(pastille)
             return n
         }
     }
@@ -1448,29 +1476,30 @@ final class SceneJeu: SKScene {
         }
     }
 
-    /// Un membre perdu, dès qu'il est projeté : le halo bleu des bonus, l'anneau du temps qu'il reste, le fil jusqu'à sa
-    /// place vide.
+    /// Un membre perdu, dès qu'il est projeté : la bulle des bonus (le verre, la piste, la barre bleue du temps qu'il reste,
+    /// comme tout ce qui est à reprendre), le fil jusqu'à sa place vide.
     private func signalerMembre(_ t: Tombe) {
         let p = t.noeud.position
         let r = max(t.noeud.size.width, t.noeud.size.height) * 0.62 + 6 * ks
         if t.halo.parent == nil {
-            let tirets = CGPath(ellipseIn: CGRect(x: -r - 7 * ks, y: -r - 7 * ks, width: 2 * r + 14 * ks, height: 2 * r + 14 * ks), transform: nil)
-                .copy(dashingWithPhase: 0, lengths: [7 * ks, 6 * ks])
-            t.halo.path = tirets
-            t.halo.strokeColor = bleu
-            t.halo.lineWidth = 2 * ks
+            let ep = max(3 * ks, r * 0.089)
+            t.halo.path = CGPath(ellipseIn: CGRect(x: -r, y: -r, width: 2 * r, height: 2 * r), transform: nil)
+            t.halo.strokeColor = NSColor(white: 0.5, alpha: 0.45)
+            t.halo.lineWidth = ep
             t.halo.zPosition = 26
+            let verre = SKSpriteNode(texture: texBulle, size: CGSize(width: 2 * r * 0.887, height: 2 * r * 0.887))
+            verre.zPosition = -0.5
+            t.halo.addChild(verre)
             t.anneau.strokeColor = bleu
-            t.anneau.lineWidth = 3 * ks
-            t.anneau.lineCap = .round
-            t.anneau.zPosition = 26
+            t.anneau.lineWidth = ep
+            t.anneau.lineCap = .butt
+            t.anneau.zPosition = 26.2
             t.fil.lineWidth = 1.5 * ks
             t.fil.lineCap = .round
             t.fil.zPosition = 25
             for n in [t.fil, t.halo, t.anneau] { addChild(n) }
         }
         t.halo.position = p
-        t.halo.zRotation -= 0.035
         // le temps qu'il reste : l'anneau se vide
         let reste = CGFloat(max(0, 1 - t.t / fenetreMembre))
         let arc = CGMutablePath()
@@ -1544,6 +1573,9 @@ final class SceneJeu: SKScene {
     private func gagner() {
         changer(.gagne)
         fin = temps
+        let r = Record.noter(gagne: true, secondes: Int(temps - debut), reste: 0, niveau, enregistrer: !robot)
+        resultat = r
+        if case .nouveau = r { dire("Nouveau record !", or, pendant: 2.4) }
         rayonX = nil
         rayonCharge = 0
         rayon.path = nil
@@ -1562,41 +1594,60 @@ final class SceneJeu: SKScene {
         guard let c = chute else {
             // l'agonie : des convulsions qui ralentissent, puis il s'étire comme une goutte qui va tomber
             guard phaseDepuis >= 0.85 else { agonie = phaseDepuis; sortie = 1; return }
-            // il se détache : un corps libre, à sa place, à la forme exacte (étiré), qui reprendra sa forme en tombant
-            let (_, bas, _, demi) = geometrie()
+            // il se détache : un corps libre, à sa place, à la forme dessinée par Erwan (le cou sorti), étiré comme il l'est
+            // à cet instant ; il la reprendra en tombant.
+            let s = silhouette()
             let n = bureau.encoche
-            let hb = max(30 * ks, n.minY - bas)
-            let w = max(n.width * 0.34, 34) * k, h = 64 * k
+            let hb = max(30 * ks, n.minY - s.bas)
+            let W = n.width, B = SceneJeu.sorti
+            let h = (B.contour.map(\.y).max() ?? 0.69) * W
+            func local(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * W, y: h / 2 - p.y * W) }
+            // sans les épaules qui le tenaient à l'encoche (en tombant, elles lui faisaient des cornes) : le haut s'arrondit
+            let pts = B.contour.filter { $0.y > 0.14 }.map(local)
+            let w = pts.map { abs($0.x) }.max() ?? W * 0.45
             let forme = CGMutablePath()
-            forme.move(to: CGPoint(x: -w, y: h * 0.15))
-            forme.addCurve(to: CGPoint(x: 0, y: h * 0.5), control1: CGPoint(x: -w, y: h * 0.45), control2: CGPoint(x: -w * 0.5, y: h * 0.5))
-            forme.addCurve(to: CGPoint(x: w, y: h * 0.15), control1: CGPoint(x: w * 0.5, y: h * 0.5), control2: CGPoint(x: w, y: h * 0.45))
-            forme.addCurve(to: CGPoint(x: 0, y: -h * 0.5), control1: CGPoint(x: w, y: -h * 0.36), control2: CGPoint(x: w * 0.55, y: -h * 0.5))
-            forme.addCurve(to: CGPoint(x: -w, y: h * 0.15), control1: CGPoint(x: -w * 0.55, y: -h * 0.5), control2: CGPoint(x: -w, y: -h * 0.36))
+            forme.move(to: pts[0])
+            SceneJeu.lisser(forme, pts)
+            let fin = pts[pts.count - 1]
+            forme.addCurve(to: pts[0], control1: CGPoint(x: fin.x, y: fin.y + 0.2 * W), control2: CGPoint(x: pts[0].x, y: pts[0].y + 0.2 * W))
+            forme.closeSubpath()
             let corpsLibre = SKShapeNode(path: forme)
             corpsLibre.fillColor = .black
             corpsLibre.strokeColor = .clear
             corpsLibre.zPosition = 10
-            for sgn: CGFloat in [-1, 1] {
-                let r = 7.5 * ks
-                let oeil = SKShapeNode(circleOfRadius: r)
+            for c in B.yeux {
+                let rm = (B.oeil + B.blanc) / 2 * W
+                let oeil = SKShapeNode(circleOfRadius: rm)
                 oeil.fillColor = .white
-                oeil.strokeColor = .clear
-                oeil.position = CGPoint(x: sgn * demi * 0.4, y: h * 0.1)
-                oeil.addChild(SceneJeu.croix(r * 0.55, 2.4 * ks))
+                oeil.strokeColor = .black
+                oeil.lineWidth = (B.oeil - B.blanc) * W
+                oeil.position = local(c)
+                oeil.addChild(SceneJeu.croix(B.blanc * W * 0.6, 2.4 * ks))
                 oeil.name = "oeil"
                 corpsLibre.addChild(oeil)
             }
-            // la bouche, restée entrouverte
-            let bouche = SKShapeNode(ellipseOf: CGSize(width: w * 0.42, height: h * 0.16))
+            // la bouche, restée entrouverte, et ses crocs
+            let lb = B.tailleBouche.width * W * 1.3, hbouche = B.tailleBouche.height * W * 1.8
+            let ovale = CGPath(ellipseIn: CGRect(x: -lb / 2, y: -hbouche / 2, width: lb, height: hbouche), transform: nil)
+            let bouche = SKShapeNode(path: ovale)
             bouche.fillColor = rouge
             bouche.strokeColor = .clear
-            bouche.position = CGPoint(x: 0, y: -h * 0.16)
+            bouche.position = local(B.bouche)
             bouche.name = "bouche"
+            let crocs = CGMutablePath()
+            for c in SceneJeu.crocs {
+                crocs.addLines(between: c.map { CGPoint(x: -lb / 2 + $0.x * lb, y: hbouche / 2 - $0.y * hbouche) })
+                crocs.closeSubpath()
+            }
+            let dentsMortes = SKShapeNode(path: crocs.intersection(ovale))
+            dentsMortes.fillColor = .white
+            dentsMortes.strokeColor = .clear
+            bouche.addChild(dentsMortes)
             corpsLibre.addChild(bouche)
-            corpsLibre.xScale = demi / w
+            let large = s.contour.map { abs($0.x - n.midX) }.max() ?? w
+            corpsLibre.xScale = max(0.6, large / w)
             corpsLibre.yScale = hb / h
-            corpsLibre.position = CGPoint(x: n.midX + penche, y: bas + hb * 0.5)
+            corpsLibre.position = CGPoint(x: n.midX + penche * 0.5, y: n.minY - hb * 0.5)
             corpsLibre.userData = ["demi": h * 0.5, "w": w]
             addChild(corpsLibre)
             chute = corpsLibre
@@ -1661,7 +1712,7 @@ final class SceneJeu: SKScene {
             let w = (c.userData?["w"] as? CGFloat) ?? 60 * ks
             let l0 = w * 1.15
             flaque = Flaque(l: l0 * 1.1, lV: 3 * l0, sommet: max(-0.5, min(0.5, -rot * 1.5)), rideV: 4,
-                            aire: l0 * demiH * 2 * 0.72, l0: l0, cote: rot >= 0 ? -1 : 1)
+                            aire: l0 * demiH * 2 * 0.5, l0: l0, cote: rot >= 0 ? -1 : 1)
             c.zRotation = 0
             c.xScale = 1
             c.yScale = 1
@@ -1700,8 +1751,8 @@ final class SceneJeu: SKScene {
             let u = u0 * 0.6 + (i == 0 ? -0.34 : 0.34)
             oeil.position = CGPoint(x: u * l, y: dos(u) * 0.58)
             oeil.zRotation = pente(u) * 0.7
-            oeil.xScale = 1.3
-            oeil.yScale = 1.15
+            oeil.xScale = 1
+            oeil.yScale = 0.9
         }
         if let bouche = c.childNode(withName: "bouche") {
             let u = u0 * 0.6 + 0.04
@@ -1735,6 +1786,8 @@ final class SceneJeu: SKScene {
     private func perdre() {
         changer(.perdu)
         fin = temps
+        resultat = Record.noter(gagne: false, secondes: Int(temps - debut), reste: Int((max(0, pv) / pvMax * 100).rounded(.up)),
+                                niveau, enregistrer: !robot)
         bonus?.noeud.removeFromParent()
         bonus = nil
         rayonX = nil
@@ -1813,23 +1866,119 @@ final class SceneJeu: SKScene {
 
     // MARK: Dessin
 
-    /// Sa forme : l'encoche, et sous elle sa tête noire qui pend (toujours la même taille). Caché, il ne laisse dépasser
-    /// qu'un liseré sous l'encoche, juste assez pour ses yeux : l'encoche d'un MacBook n'a pas de pixels (Erwan).
-    private func geometrie() -> (CGPath, CGFloat, CGPoint, CGFloat) {
+    // MARK: Sa forme, dessinée par Erwan (24/10, Figma 124:214)
+
+    /// Un état du monstre tel qu'Erwan l'a dessiné sous l'encoche (en rouge dans son dessin : le masque de l'encoche), en
+    /// largeurs d'encoche : x depuis son milieu, y en profondeur sous son bord.
+    private struct EtatDessine {
+        /// Le contour, d'un coin de l'encoche à l'autre ; toujours le même nombre de points, pour passer de l'un à l'autre.
+        let contour: [CGPoint]
+        let yeux: [CGPoint]
+        /// Les yeux : le cerne noir, le blanc.
+        let oeil: CGFloat, blanc: CGFloat
+        let bouche: CGPoint, tailleBouche: CGSize
+    }
+
+    /// Un point du dessin d'Erwan (l'encoche y fait 86 de large ; x depuis son coin gauche, y sous son bord).
+    private static func dessine(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: (x - 43) / 86, y: y / 86) }
+
+    /// Caché : une goutte qui perle de l'encoche, aux épaules concaves comme un liquide ; les yeux rapprochés, la bouche
+    /// et ses deux crocs.
+    private static let cache = EtatDessine(
+        contour: contour(depuis: dessine(4.221, 0), [
+            [dessine(11.088, 0), dessine(17.475, 3.523), dessine(21.138, 9.332)],
+            [dessine(26.083, 17.173)],
+            [dessine(33.929, 29.616), dessine(52.071, 29.616), dessine(59.917, 17.173)],
+            [dessine(64.862, 9.332)],
+            [dessine(68.525, 3.523), dessine(74.912, 0), dessine(81.779, 0)]]),
+        yeux: [dessine(25, 12), dessine(61, 12)], oeil: 5 / 86, blanc: 4 / 86,
+        bouche: dessine(43, 21), tailleBouche: CGSize(width: 10.0 / 86, height: 6.0 / 86))
+
+    /// Sorti : un cou qui descend de l'encoche, des flancs à peine bombés, le fond rond un peu à gauche ; les yeux à
+    /// cheval sur les flancs, la bouche en bas.
+    private static let sorti = EtatDessine(
+        contour: contour(depuis: dessine(3, 0), [
+            [dessine(9.329, 0), dessine(14.066, 5.805), dessine(12.797, 12.005)],
+            [dessine(10.327, 24.074)],
+            [dessine(9.166, 29.746), dessine(10.513, 35.642), dessine(14.022, 40.247)],
+            [dessine(16.986, 44.138)],
+            [dessine(25.909, 55.85), dessine(42.047, 59.293), dessine(54.973, 52.242)],
+            [dessine(58.294, 50.431), dessine(61.24, 48.004), dessine(63.653, 45.091)],
+            [dessine(68.832, 38.84)],
+            [dessine(72.452, 34.472), dessine(74.126, 28.812), dessine(73.465, 23.177)],
+            [dessine(72.058, 11.177)],
+            [dessine(71.36, 5.227), dessine(76.009, 0), dessine(82, 0)]]),
+        yeux: [dessine(12, 33), dessine(71, 33)], oeil: 7 / 86, blanc: 5 / 86,
+        bouche: dessine(42, 48), tailleBouche: CGSize(width: 14.0 / 86, height: 8.0 / 86))
+
+    /// Ses deux crocs, en haut de la bouche (en fractions de la bouche, depuis son coin haut gauche) ; l'ovale de la bouche
+    /// les coupe, comme le masque du dessin.
+    private static let crocs: [[CGPoint]] = [
+        [CGPoint(x: 2.5 / 14, y: 0.5 / 8), CGPoint(x: 3.5 / 14, y: 2 / 8), CGPoint(x: 4.5 / 14, y: 0)],
+        [CGPoint(x: 11.5 / 14, y: 0.5 / 8), CGPoint(x: 13 / 14, y: 2 / 8), CGPoint(x: 1, y: 0)]]
+
+    /// Un contour de Bézier (un point : une ligne ; trois : une courbe), rééchantillonné en `n` points également espacés.
+    private static func contour(depuis a: CGPoint, _ segments: [[CGPoint]], n: Int = 96) -> [CGPoint] {
+        var dense = [a]
+        var p = a
+        for s in segments {
+            if s.count == 1 { dense.append(s[0]); p = s[0]; continue }
+            for i in 1...24 {
+                let t = CGFloat(i) / 24, u = 1 - t
+                dense.append(CGPoint(x: u * u * u * p.x + 3 * u * u * t * s[0].x + 3 * u * t * t * s[1].x + t * t * t * s[2].x,
+                                     y: u * u * u * p.y + 3 * u * u * t * s[0].y + 3 * u * t * t * s[1].y + t * t * t * s[2].y))
+            }
+            p = s[2]
+        }
+        var cumul: [CGFloat] = [0]
+        for i in 1..<dense.count { cumul.append(cumul[i - 1] + hypot(dense[i].x - dense[i - 1].x, dense[i].y - dense[i - 1].y)) }
+        var res: [CGPoint] = []
+        var j = 1
+        for k in 0..<n {
+            let cible = cumul.last! * CGFloat(k) / CGFloat(n - 1)
+            while j < dense.count - 1 && cumul[j] < cible { j += 1 }
+            let f = max(0, min(1, (cible - cumul[j - 1]) / max(1e-9, cumul[j] - cumul[j - 1])))
+            res.append(CGPoint(x: dense[j - 1].x + (dense[j].x - dense[j - 1].x) * f, y: dense[j - 1].y + (dense[j].y - dense[j - 1].y) * f))
+        }
+        return res
+    }
+
+    /// Un contour lissé : des courbes passant par le milieu de chaque segment (pas de facettes, même à ×4).
+    private static func lisser(_ p: CGMutablePath, _ pts: [CGPoint]) {
+        for i in 1..<pts.count - 1 {
+            p.addQuadCurve(to: CGPoint(x: (pts[i].x + pts[i + 1].x) / 2, y: (pts[i].y + pts[i + 1].y) / 2), control: pts[i])
+        }
+        p.addLine(to: pts[pts.count - 1])
+    }
+
+    /// Sa silhouette à cet instant, en points de la scène.
+    private struct Silhouette {
+        var chemin: CGPath
+        var contour: [CGPoint]
+        var bas: CGFloat
+        /// Sa demi-largeur, pour le toucher.
+        var demi: CGFloat
+        var yeux: [CGPoint]
+        var oeil: CGFloat, blanc: CGFloat, pupille: CGFloat
+        var bouche: CGPoint, tailleBouche: CGSize
+    }
+
+    /// Entre les deux états dessinés par Erwan, selon sa sortie telle qu'on la voit : la goutte (qui perle à mesure qu'il
+    /// guette), le cou sorti ; puis sa chair le déforme (souffle, vitesse, élan, coups, agonie), l'attache à l'encoche reste
+    /// et le bas se penche vers toi. Sa taille suit celle de l'encoche, comme dans le dessin.
+    private func silhouette() -> Silhouette {
         let n = bureau.encoche
+        let W = n.width * apparition
         let haut = size.height + 3
         let sv = max(0, vue)
-        let cx = n.midX
-        let w = n.width * apparition
-        let x0 = cx - w / 2, x1 = cx + w / 2
-        let yN = n.minY
-        let r = min(10, n.height * 0.35) * apparition
+        let t = min(1, sv)
+        let cx = n.midX, yN = n.minY
         // il respire : deux souffles mêlés, en gardant son volume (plus long, plus mince)
-        let souffle = (sin(CGFloat(temps) * 2.3) + 0.35 * sin(CGFloat(temps) * 3.7 + 1)) * min(1, sv)
-        // sa vitesse l'étire ou l'écrase ; l'élan, les coups et l'agonie le déforment
+        let souffle = (sin(CGFloat(temps) * 2.3) + 0.35 * sin(CGFloat(temps) * 3.7 + 1)) * t
+        // sa vitesse l'étire ou l'écrase (il dépasse sa course en sortant) ; l'élan, les coups et l'agonie le déforment
         let etire = max(-1, min(1, vueV * 0.06))
-        var fh = 1 + 0.16 * etire + 0.12 * elan - 0.2 * choc
-        var fw = 1 - 0.08 * etire - 0.05 * elan + 0.1 * choc
+        var fh = (1 + 0.16 * etire + 0.12 * elan - 0.2 * choc) * max(1, sv) * (1 + 0.03 * souffle)
+        var fw = (1 - 0.08 * etire - 0.05 * elan + 0.1 * choc) * (1 - 0.015 * souffle)
         if agonie > 0 {
             let a = CGFloat(agonie)
             let spasme = sin(pow(a, 0.75) * 34) * max(0, 1 - a / 0.85) * 0.14
@@ -1838,32 +1987,44 @@ final class SceneJeu: SKScene {
             fh *= 1 + spasme + 0.55 * goutte
             fw *= 1 - spasme * 0.6 - 0.12 * goutte
         }
-        let liseré = 22 * ks * guet
-        let hb = max(liseré, (64 * k * sv + 3.5 * ks * souffle) * fh)
-        let ouvre = min(1, sv * 1.4)
-        let demi = (max(n.width * 0.34, 34) * k * ouvre - 1.5 * ks * souffle) * fw + n.width * 0.32 * (1 - ouvre) * guet
-        // le bas de la tête se penche, l'attache à l'encoche ne bouge pas
-        let pb = penche * min(1, sv)
+        let A = SceneJeu.cache, B = SceneJeu.sorti
+        func melange(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * t, y: a.y * guet * (1 - t) + b.y * t) }
+        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * t }
+        let brut = zip(A.contour, B.contour).map { melange($0, $1) }
+        let fond = max(1e-3, (brut.map(\.y).max() ?? 0) * W * fh)
+        let pb = penche * t
+        func monde(_ p: CGPoint) -> CGPoint {
+            let d = p.y * W * fh
+            let lw = 1 + (fw - 1) * min(1, d / (0.15 * W))
+            return CGPoint(x: cx + p.x * W * lw + pb * min(1, d / fond), y: yN - d)
+        }
+        let contour = brut.map(monde)
+        // le chemin : l'encoche (ses coins arrondis, juste avant les épaules), puis le contour d'un coin à l'autre
+        let x0 = cx - W / 2, x1 = cx + W / 2
+        let r = max(0, min(min(10, n.height * 0.35) * apparition, contour[0].x - x0, x1 - contour[contour.count - 1].x))
         let p = CGMutablePath()
         p.move(to: CGPoint(x: x0, y: haut))
         p.addLine(to: CGPoint(x: x0, y: yN + r))
-        if hb < 2 || demi < 2 {
-            p.addQuadCurve(to: CGPoint(x: x0 + r, y: yN), control: CGPoint(x: x0, y: yN))
-            p.addLine(to: CGPoint(x: x1 - r, y: yN))
-            p.addQuadCurve(to: CGPoint(x: x1, y: yN + r), control: CGPoint(x: x1, y: yN))
-        } else {
-            p.addCurve(to: CGPoint(x: cx - demi + pb * 0.6, y: yN - hb * 0.5),
-                       control1: CGPoint(x: x0, y: yN - hb * 0.1), control2: CGPoint(x: cx - demi + pb * 0.3, y: yN - hb * 0.16))
-            p.addCurve(to: CGPoint(x: cx + pb, y: yN - hb),
-                       control1: CGPoint(x: cx - demi + pb * 0.8, y: yN - hb * 0.86), control2: CGPoint(x: cx - demi * 0.55 + pb, y: yN - hb))
-            p.addCurve(to: CGPoint(x: cx + demi + pb * 0.6, y: yN - hb * 0.5),
-                       control1: CGPoint(x: cx + demi * 0.55 + pb, y: yN - hb), control2: CGPoint(x: cx + demi + pb * 0.8, y: yN - hb * 0.86))
-            p.addCurve(to: CGPoint(x: x1, y: yN + r),
-                       control1: CGPoint(x: cx + demi + pb * 0.3, y: yN - hb * 0.16), control2: CGPoint(x: x1, y: yN - hb * 0.1))
-        }
+        p.addQuadCurve(to: CGPoint(x: x0 + r, y: yN), control: CGPoint(x: x0, y: yN))
+        p.addLine(to: contour[0])
+        SceneJeu.lisser(p, contour)
+        p.addLine(to: CGPoint(x: x1 - r, y: yN))
+        p.addQuadCurve(to: CGPoint(x: x1, y: yN + r), control: CGPoint(x: x1, y: yN))
         p.addLine(to: CGPoint(x: x1, y: haut))
         p.closeSubpath()
-        return (p, yN - hb, CGPoint(x: cx + pb, y: yN - hb * 0.72), max(demi, n.width * 0.4))
+        let demi = contour.filter { yN - $0.y > fond * 0.25 }.map { abs($0.x - cx - pb * 0.5) }.max() ?? 0
+        return Silhouette(chemin: p, contour: contour, bas: yN - fond, demi: max(demi, n.width * 0.4),
+                          yeux: zip(A.yeux, B.yeux).map { monde(melange($0, $1)) },
+                          oeil: mix(A.oeil, B.oeil) * W, blanc: mix(A.blanc, B.blanc) * W, pupille: 2 / 86 * W,
+                          bouche: monde(melange(A.bouche, B.bouche)),
+                          tailleBouche: CGSize(width: mix(A.tailleBouche.width, B.tailleBouche.width) * W,
+                                               height: mix(A.tailleBouche.height, B.tailleBouche.height) * W))
+    }
+
+    /// Pour le jeu : son chemin, son bas, sa bouche (d'où partent ses apps et son rayon), sa demi-largeur.
+    private func geometrie() -> (CGPath, CGFloat, CGPoint, CGFloat) {
+        let s = silhouette()
+        return (s.chemin, s.bas, s.bouche, s.demi)
     }
 
     /// Les ressorts de sa chair, à chaque image.
@@ -1911,52 +2072,62 @@ final class SceneJeu: SKScene {
     }
 
     private func dessinerMonstre() {
-        let (path, bas, g0, demi) = geometrie()
-        corps.path = apparition > 0.01 ? path : nil
+        let s = silhouette()
+        corps.path = apparition > 0.01 ? s.chemin : nil
         corps.fillColor = NSColor(white: 0.3 * flash, alpha: 1)
         let n = bureau.encoche
+        let bas = s.bas
         let hb = n.minY - bas
-        // ses yeux : dehors, dans sa tête ; caché, dans le liseré sous l'encoche (jamais dans l'encoche elle-même)
-        let dehors = vue > 0.3
+        // ses yeux, cerclés de noir (Erwan) : rapprochés quand il guette, à cheval sur ses flancs quand il sort ; jamais
+        // dans l'encoche elle-même
         let pb = penche * min(1, max(0, vue))
-        let rayonOeil = (dehors ? 7.5 : 5) * ks
-        let yOeil = dehors ? n.minY - hb * 0.4 : n.minY - hb * 0.5
-        let ecart = dehors ? demi * 0.4 : n.width * 0.2
         let charge = rayonCharge > 0 || rayonX != nil
-        let visibles = (phase == .eveil || phase == .combat || phase == .perdu || (phase == .gagne && chute == nil)) && hb > 2 * rayonOeil
+        let visibles = (phase == .eveil || phase == .combat || phase == .perdu || (phase == .gagne && chute == nil)) && hb > 2.2 * s.oeil
         var plisse: CGFloat = phase == .perdu ? 0.35 : 1
         if phase != .gagne {
             plisse *= max(0.08, 1 - clin)
             if choc > 0.15 { plisse *= max(0.45, 1 - choc) }   // touché : il plisse les yeux
             if elan < -0.3 { plisse *= 0.78 }                  // il se ramasse : l'œil mauvais
         }
-        for (s, (o, p)) in zip([-1.0, 1.0], zip(yeux, pupilles)) {
-            let c = CGPoint(x: n.midX + CGFloat(s) * ecart + pb * 0.75, y: yOeil)
-            o.path = CGPath(ellipseIn: CGRect(x: -rayonOeil, y: -rayonOeil * plisse, width: 2 * rayonOeil, height: 2 * rayonOeil * plisse), transform: nil)
+        let rm = (s.oeil + s.blanc) / 2
+        for (c, (o, p)) in zip(s.yeux, zip(yeux, pupilles)) {
+            o.path = CGPath(ellipseIn: CGRect(x: -rm, y: -rm * plisse, width: 2 * rm, height: 2 * rm * plisse), transform: nil)
+            o.strokeColor = .black
+            o.lineWidth = s.oeil - s.blanc
             o.position = c
             o.fillColor = charge ? rouge : .white
             o.isHidden = !visibles
             if phase == .gagne {
                 // vaincu : les yeux en croix
-                p.path = SceneJeu.croixChemin(rayonOeil * 0.55)
+                p.path = SceneJeu.croixChemin(s.blanc * 0.6)
                 p.fillColor = .clear
                 p.strokeColor = .black
                 p.lineWidth = 2.4 * ks
                 p.position = c
             } else {
-                p.path = CGPath(ellipseIn: CGRect(x: -rayonOeil * 0.45, y: -rayonOeil * 0.45, width: rayonOeil * 0.9, height: rayonOeil * 0.9), transform: nil)
-                p.position = CGPoint(x: c.x + regard.dx * rayonOeil * 0.45, y: c.y + regard.dy * rayonOeil * 0.45 * plisse)
+                let rp = s.pupille
+                p.path = CGPath(ellipseIn: CGRect(x: -rp, y: -rp, width: 2 * rp, height: 2 * rp), transform: nil)
+                p.position = CGPoint(x: c.x + regard.dx * (s.blanc - rp) * 0.8, y: c.y + regard.dy * (s.blanc - rp) * 0.8 * plisse)
             }
             p.isHidden = o.isHidden || phase == .perdu
         }
         // il rame : la roue multicolore tourne à côté de sa tête
         roueTete.isHidden = gele <= 0
-        roueTete.position = CGPoint(x: n.midX + pb + demi + 22 * ks, y: n.minY - hb * 0.45)
+        roueTete.position = CGPoint(x: n.midX + pb + s.demi + 22 * ks, y: n.minY - hb * 0.45)
         roueTete.zRotation = CGFloat(-temps * 9)
+        // la bouche du dessin, qui s'ouvre (cracher, rire, avoir mal) ; ses crocs s'ouvrent avec elle, l'ovale les coupe
         let o = max(ouverture, phase == .perdu ? 1 : 0, min(1, choc * 0.9), agonie > 0 ? 0.85 : 0)
-        let lw = (14 + 26 * o) * ks, lh = (3 + 18 * o) * ks
-        gueule.path = CGPath(ellipseIn: CGRect(x: g0.x - lw / 2, y: g0.y - lh / 2, width: lw, height: lh), transform: nil)
-        gueule.isHidden = vue < 0.4
+        let lw = s.tailleBouche.width * (1 + 0.6 * o), lh = s.tailleBouche.height * (1 + 1.6 * o)
+        let ovale = CGPath(ellipseIn: CGRect(x: s.bouche.x - lw / 2, y: s.bouche.y - lh / 2, width: lw, height: lh), transform: nil)
+        gueule.path = ovale
+        gueule.isHidden = !visibles
+        let crocs = CGMutablePath()
+        for c in SceneJeu.crocs {
+            crocs.addLines(between: c.map { CGPoint(x: s.bouche.x - lw / 2 + $0.x * lw, y: s.bouche.y + lh / 2 - $0.y * lh) })
+            crocs.closeSubpath()
+        }
+        dents.path = crocs.intersection(ovale)
+        dents.isHidden = gueule.isHidden
         let w: CGFloat = 150 * ks
         let r = CGRect(x: n.midX - w / 2, y: bas - 22 * ks, width: w, height: 6 * ks)
         barreFond.path = CGPath(roundedRect: r, cornerWidth: 3 * ks, cornerHeight: 3 * ks, transform: nil)
@@ -2005,6 +2176,71 @@ final class SceneJeu: SKScene {
         ctx.setLineWidth(1.3)
         ctx.setLineJoin(.round)
         ctx.drawPath(using: .fillStroke)
+        return SKTexture(cgImage: ctx.makeImage()!)
+    }
+
+    /// Le curseur en feu du bazooka, d'après le dessin d'Erwan (24/10) : le même pointeur (même boîte, même pointe), son
+    /// intérieur presque noir, bordé d'un dégradé de haut en bas rouge, or, orange ; derrière, ses flammes du même dégradé,
+    /// assombries, décalées vers le bas et la droite.
+    private static func curseurFeu() -> SKTexture {
+        let e: CGFloat = 8
+        let w = 13 * e, h = 21 * e
+        let espace = CGColorSpace(name: CGColorSpace.sRGB)!
+        let ctx = CGContext(data: nil, width: Int(w), height: Int(h), bitsPerComponent: 8, bytesPerRow: 0,
+                            space: espace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.translateBy(x: 0, y: h)
+        ctx.scaleBy(x: e, y: -e)
+        let feu = CGGradient(colorsSpace: espace, colors: [CGColor(srgbRed: 250 / 255, green: 46 / 255, blue: 46 / 255, alpha: 1),
+                                                           CGColor(srgbRed: 199 / 255, green: 164 / 255, blue: 37 / 255, alpha: 1),
+                                                           CGColor(srgbRed: 227 / 255, green: 91 / 255, blue: 0, alpha: 1)] as CFArray,
+                             locations: [0, 0.5, 1])!
+        // les flammes : le tracé d'Erwan (en points de son dessin, 68,6 de large), ramené au pointeur (11 de large)
+        let k: CGFloat = 11 / 68.619 * 0.97
+        let flammes: [CGPoint] = [(0, 0), (0, 99.81), (11.23, 89.2), (22.5, 112.76), (22.5, 86.26), (53.65, 109.79),
+                                  (37.43, 73.61), (56.5, 94.76), (49, 68.26), (68.62, 73.61)]
+            .map { CGPoint(x: 1.9 + $0.0 * k, y: 2.9 + $0.1 * k) }
+        ctx.saveGState()
+        ctx.addLines(between: flammes)
+        ctx.closePath()
+        ctx.clip()
+        ctx.drawLinearGradient(feu, start: CGPoint(x: 0, y: 2.9), end: CGPoint(x: 0, y: 2.9 + 112.76 * k), options: [])
+        ctx.setFillColor(CGColor(gray: 0, alpha: 0.3))
+        ctx.fill(CGRect(x: 0, y: 0, width: 13, height: 21))
+        ctx.restoreGState()
+        // le pointeur
+        let points: [CGPoint] = [CGPoint(x: 1, y: 1), CGPoint(x: 1, y: 17), CGPoint(x: 4.6, y: 13.6), CGPoint(x: 7.2, y: 19.6),
+                                 CGPoint(x: 9.6, y: 18.6), CGPoint(x: 7, y: 12.8), CGPoint(x: 12, y: 12.8)]
+        ctx.addLines(between: points)
+        ctx.closePath()
+        ctx.setFillColor(CGColor(srgbRed: 11 / 255, green: 11 / 255, blue: 16 / 255, alpha: 1))
+        ctx.fillPath()
+        ctx.saveGState()
+        ctx.addLines(between: points)
+        ctx.closePath()
+        ctx.setLineWidth(1.12)
+        ctx.setLineJoin(.miter)
+        ctx.replacePathWithStrokedPath()
+        ctx.clip()
+        ctx.drawLinearGradient(feu, start: CGPoint(x: 0, y: 0.4), end: CGPoint(x: 0, y: 20.2), options: [])
+        ctx.restoreGState()
+        return SKTexture(cgImage: ctx.makeImage()!)
+    }
+
+    /// Le verre de la bulle d'un bonus (Erwan, 24/10) : un disque sombre et translucide, dont le bord s'éclaire (de 58 %
+    /// du rayon au bord, comme le dégradé radial de son dessin).
+    private static func verreBulle() -> SKTexture {
+        let d: CGFloat = 256
+        let espace = CGColorSpace(name: CGColorSpace.sRGB)!
+        let ctx = CGContext(data: nil, width: Int(d), height: Int(d), bitsPerComponent: 8, bytesPerRow: 0,
+                            space: espace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let c = CGPoint(x: d / 2, y: d / 2)
+        ctx.addEllipse(in: CGRect(x: 0, y: 0, width: d, height: d))
+        ctx.clip()
+        ctx.setFillColor(CGColor(gray: 0.1, alpha: 0.28))
+        ctx.fill(CGRect(x: 0, y: 0, width: d, height: d))
+        let bord = CGGradient(colorsSpace: espace, colors: [CGColor(gray: 0.96, alpha: 0), CGColor(gray: 0.96, alpha: 0.3)] as CFArray,
+                              locations: [0.58, 1])!
+        ctx.drawRadialGradient(bord, startCenter: c, startRadius: 0, endCenter: c, endRadius: d / 2, options: [])
         return SKTexture(cgImage: ctx.makeImage()!)
     }
 
