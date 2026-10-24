@@ -5,6 +5,9 @@ import AppKit
 /// Trois moments : l'accueil (Jouer), la pause d'échap (Reprendre, Recommencer), la fin (Rejouer) ; Fermer partout
 /// (Erwan : « quitter ne devrait pas enlever l'app du Dock, juste fermer » : le jeu s'efface, Décoche reste dans le Dock).
 /// ↑ ↓ (ou Z S) pour choisir, espace ou entrée pour valider ; la souris marche aussi (survol et clic).
+/// Le dessin est celui d'Erwan (Figma, 24/10, cadre 34:83, à ×2) : le titre et la phrase à gauche, l'icône à droite ;
+/// la difficulté dans un rail arrondi ; des boutons en gélule pleine largeur, titre et raccourci centrés ; en bas, un
+/// filet et « Touche à connaitre » au-dessus des commandes.
 final class MenuPause: NSVisualEffectView {
     enum Choix {
         case jouer, reprendre, rejouer, recommencer, fermer
@@ -33,34 +36,47 @@ final class MenuPause: NSVisualEffectView {
     private(set) var choisi = Choix.jouer
     private var choix: [Choix] = []
     private var lignes: [Ligne] = []
+    private let voile = NSView()
     private let icone = NSImageView()
     private let titre = NSTextField(labelWithString: "DÉCOCHE")
     private let sousTitre = NSTextField(labelWithString: "")
+    private let difficulte = Segments(Difficulte.allCases.map(\.titre))
+    private let filet = NSView()
+    private let aTitre = NSTextField(labelWithString: "TOUCHE À CONNAITRE")
     private let aide = NSTextField(labelWithString: Clavier.aide)
-    private let difficulte = NSSegmentedControl(labels: Difficulte.allCases.map(\.titre), trackingMode: .selectOne, target: nil,
-                                                action: nil)
-    private let largeur: CGFloat = 380
+    /// Les mesures du dessin d'Erwan, divisées par deux.
+    private let largeur: CGFloat = 396, marge: CGFloat = 28, ecart: CGFloat = 16
 
     init() {
-        super.init(frame: NSRect(x: 0, y: 0, width: 380, height: 300))
+        super.init(frame: NSRect(x: 0, y: 0, width: 396, height: 360))
         material = .hudWindow
         blendingMode = .behindWindow
         state = .active
         appearance = NSAppearance(named: .vibrantDark)
         maskImage = MenuPause.arrondi(22)
+        // le fond sombre du dessin (#1A1A21 à 80 %), par-dessus le flou du verre
+        voile.wantsLayer = true
+        voile.layer?.backgroundColor = NSColor(srgbRed: 26 / 255, green: 26 / 255, blue: 33 / 255, alpha: 0.6).cgColor
+        voile.autoresizingMask = [.width, .height]
+        addSubview(voile)
         icone.image = NSApp.applicationIconImage
-        titre.font = .systemFont(ofSize: 24, weight: .heavy)
-        titre.alignment = .center
+        icone.imageScaling = .scaleProportionallyUpOrDown
+        titre.font = .systemFont(ofSize: 24, weight: .black)
+        titre.textColor = .white
         sousTitre.font = .systemFont(ofSize: 13, weight: .medium)
-        sousTitre.textColor = .secondaryLabelColor
-        sousTitre.alignment = .center
-        aide.font = .systemFont(ofSize: 12, weight: .medium)
-        aide.textColor = .tertiaryLabelColor
-        aide.alignment = .center
-        difficulte.target = self
-        difficulte.action = #selector(choixDifficulte)
-        difficulte.segmentStyle = .rounded
-        for v in [icone, titre, sousTitre, aide, difficulte] { addSubview(v) }
+        sousTitre.textColor = NSColor(white: 1, alpha: 0.55)
+        sousTitre.lineBreakMode = .byTruncatingTail
+        filet.wantsLayer = true
+        filet.layer?.backgroundColor = NSColor(white: 1, alpha: 0.35).cgColor
+        for (t, align) in [(aTitre, NSTextAlignment.center), (aide, .center)] {
+            t.font = .systemFont(ofSize: 11, weight: .medium)
+            t.textColor = NSColor(white: 1, alpha: 0.35)
+            t.alignment = align
+        }
+        difficulte.choix = { [weak self] i in
+            if let d = Difficulte(rawValue: i) { self?.changerDifficulte?(d) }
+        }
+        for v in [icone, titre, sousTitre, difficulte, filet, aTitre, aide] { addSubview(v) }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -73,34 +89,44 @@ final class MenuPause: NSVisualEffectView {
         for l in lignes { l.removeFromSuperview() }
         lignes = []
         difficulte.isHidden = d == nil
-        if let d { difficulte.selectedSegment = d.rawValue }
-        let segment: CGFloat = d == nil ? 0 : 28 + 18
-        let h: CGFloat = 26 + 72 + 8 + 30 + 20 + 18 + segment + CGFloat(choix.count) * 50 + 34 + 34
+        if let d { difficulte.choisi = d.rawValue }
+        let interieur = largeur - 2 * marge
+        let entete: CGFloat = 68.5, segment: CGFloat = 40.5, ligne: CGFloat = 40, pied: CGFloat = 51.5
+        let lignesH = CGFloat(choix.count) * ligne + CGFloat(choix.count - 1) * 6
+        let h = 28 + ecart + entete + (d == nil ? 0 : ecart + segment) + ecart + lignesH + ecart + pied + 22
         setFrameSize(NSSize(width: largeur, height: h))
         setFrameOrigin(NSPoint(x: centre.x - largeur / 2, y: centre.y - h / 2))
-        var y = h - 26
-        icone.frame = NSRect(x: (largeur - 72) / 2, y: y - 72, width: 72, height: 72)
-        y -= 72 + 8
-        titre.frame = NSRect(x: 0, y: y - 30, width: largeur, height: 30)
-        y -= 30
-        sousTitre.frame = NSRect(x: 0, y: y - 20, width: largeur, height: 20)
-        y -= 20 + 18
+        voile.frame = bounds
+        // l'en-tête : le titre et la phrase à gauche, l'icône à droite
+        var y = h - 28 - ecart
+        icone.frame = NSRect(x: largeur - marge - 60.5, y: y - 60.5, width: 60.5, height: 60.5)
+        titre.frame = NSRect(x: marge, y: y - 7 - 29, width: interieur - 70, height: 29)
+        sousTitre.frame = NSRect(x: marge, y: y - 7 - 29 - 2 - 16, width: interieur - 70, height: 16)
+        y -= entete
         if d != nil {
-            difficulte.sizeToFit()
-            let l = max(difficulte.frame.width, largeur - 120)
-            for i in 0..<Difficulte.allCases.count { difficulte.setWidth((l - 8) / 3, forSegment: i) }
-            difficulte.frame = NSRect(x: (largeur - l) / 2, y: y - 28, width: l, height: 28)
+            y -= ecart
+            difficulte.frame = NSRect(x: marge, y: y - segment, width: interieur, height: segment)
             y -= segment
         }
+        y -= ecart
         for c in choix {
-            let l = Ligne(c, frame: NSRect(x: 28, y: y - 44, width: largeur - 56, height: 44))
+            let l = Ligne(c, frame: NSRect(x: marge, y: y - ligne, width: interieur, height: ligne))
             l.survol = { [weak self] in self?.choisir(c) }
             l.clic = { [weak self] in self?.valider?(c) }
             addSubview(l)
             lignes.append(l)
-            y -= 50
+            y -= ligne + 6
         }
-        aide.frame = NSRect(x: 0, y: 22, width: largeur, height: 18)
+        // le pied : un filet, « Touche à connaitre », les commandes
+        let basPied: CGFloat = 22
+        filet.frame = NSRect(x: marge, y: basPied + pied - 0.5, width: interieur, height: 0.5)
+        aTitre.frame = NSRect(x: marge, y: basPied + pied - 12 - 14, width: interieur, height: 14)
+        aide.frame = NSRect(x: marge, y: basPied, width: interieur, height: 14)
+        // la police du Mac est plus large qu'Inter (le Figma) : les commandes prennent la taille qui tient sur la ligne
+        var taille: CGFloat = 11
+        while taille > 8, (aide.stringValue as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: taille, weight: .medium)])
+            .width > interieur - 4 { taille -= 0.25 }
+        aide.font = .systemFont(ofSize: taille, weight: .medium)
         choisir(choix[0])
     }
 
@@ -112,14 +138,10 @@ final class MenuPause: NSVisualEffectView {
     /// ← → (ou Q D) dans le menu : la difficulté d'à côté, si elle est proposée.
     func difficulteVoisine(_ d: Int) {
         guard !difficulte.isHidden else { return }
-        let i = max(0, min(Difficulte.allCases.count - 1, difficulte.selectedSegment + d))
-        guard i != difficulte.selectedSegment else { return }
-        difficulte.selectedSegment = i
-        choixDifficulte()
-    }
-
-    @objc private func choixDifficulte() {
-        if let d = Difficulte(rawValue: difficulte.selectedSegment) { changerDifficulte?(d) }
+        let i = max(0, min(Difficulte.allCases.count - 1, difficulte.choisi + d))
+        guard i != difficulte.choisi else { return }
+        difficulte.choisi = i
+        difficulte.choix?(i)
     }
 
     func monter() { decaler(-1) }
@@ -142,34 +164,58 @@ final class MenuPause: NSVisualEffectView {
         return image
     }
 
-    /// Une ligne du menu : son titre, son raccourci, et le surlignage de la couleur d'accent quand elle est choisie.
+    /// Le contrôle de la difficulté, au dessin d'Erwan : un rail arrondi (noir à 35 %), le segment choisi plus haut,
+    /// en gélule blanche à 22 % ; un clic choisit.
+    private final class Segments: NSView {
+        let titres: [String]
+        var choisi = 1 { didSet { needsDisplay = true } }
+        var choix: ((Int) -> Void)?
+
+        init(_ titres: [String]) {
+            self.titres = titres
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { fatalError() }
+
+        private func cadre(_ i: Int) -> NSRect {
+            let l = (bounds.width - 4 - CGFloat(titres.count - 1) * 2) / CGFloat(titres.count)
+            return NSRect(x: 2 + CGFloat(i) * (l + 2), y: 2, width: l, height: bounds.height - 4)
+        }
+
+        override func draw(_ dirtyRect: NSRect) {
+            NSColor(white: 0, alpha: 0.35).setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2).fill()
+            let r = cadre(choisi)
+            NSColor(white: 1, alpha: 0.22).setFill()
+            NSBezierPath(roundedRect: r, xRadius: r.height / 2, yRadius: r.height / 2).fill()
+            let attributs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12, weight: .medium),
+                                                            .foregroundColor: NSColor.white]
+            for (i, t) in titres.enumerated() {
+                let c = cadre(i), s = (t as NSString).size(withAttributes: attributs)
+                (t as NSString).draw(at: NSPoint(x: c.midX - s.width / 2, y: c.midY - s.height / 2), withAttributes: attributs)
+            }
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            let p = convert(event.locationInWindow, from: nil)
+            guard let i = titres.indices.first(where: { cadre($0).contains(p) }), i != choisi else { return }
+            choisi = i
+            choix?(i)
+        }
+    }
+
+    /// Une ligne du menu, au dessin d'Erwan : une gélule pleine largeur, le titre et le raccourci centrés ensemble ; bleue
+    /// quand elle est choisie, blanche à 6 % sinon.
     private final class Ligne: NSView {
         let choix: Choix
         var survol: (() -> Void)?
         var clic: (() -> Void)?
-        var choisie = false {
-            didSet {
-                needsDisplay = true
-                titre.textColor = choisie ? .white : .labelColor
-                raccourci.textColor = choisie ? NSColor.white.withAlphaComponent(0.75) : .secondaryLabelColor
-            }
-        }
-        private let titre: NSTextField
-        private let raccourci: NSTextField
+        var choisie = false { didSet { needsDisplay = true } }
 
         init(_ c: Choix, frame: NSRect) {
             choix = c
-            titre = NSTextField(labelWithString: c.titre)
-            raccourci = NSTextField(labelWithString: c.raccourci)
             super.init(frame: frame)
-            titre.font = .systemFont(ofSize: 16, weight: .semibold)
-            titre.frame = NSRect(x: 16, y: (frame.height - 22) / 2, width: frame.width - 100, height: 22)
-            raccourci.font = .systemFont(ofSize: 13, weight: .medium)
-            raccourci.textColor = .secondaryLabelColor
-            raccourci.alignment = .right
-            raccourci.frame = NSRect(x: frame.width - 96, y: (frame.height - 18) / 2, width: 80, height: 18)
-            addSubview(titre)
-            addSubview(raccourci)
             addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
                                            owner: self, userInfo: nil))
         }
@@ -177,9 +223,17 @@ final class MenuPause: NSVisualEffectView {
         required init?(coder: NSCoder) { fatalError() }
 
         override func draw(_ dirtyRect: NSRect) {
-            guard choisie else { return }
-            NSColor.controlAccentColor.setFill()
-            NSBezierPath(roundedRect: bounds, xRadius: 10, yRadius: 10).fill()
+            (choisie ? NSColor.systemBlue : NSColor(white: 1, alpha: 0.06)).setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2).fill()
+            let t = NSAttributedString(string: choix.titre, attributes: [
+                .font: NSFont.systemFont(ofSize: 16, weight: .semibold), .foregroundColor: NSColor(white: 1, alpha: choisie ? 1 : 0.9)])
+            let r = NSAttributedString(string: choix.raccourci, attributes: [
+                .font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: NSColor(white: 1, alpha: choisie ? 0.75 : 0.5)])
+            let ecart: CGFloat = r.length > 0 ? 8 : 0
+            let lt = t.size().width, lr = r.size().width
+            let x = (bounds.width - lt - ecart - lr) / 2
+            t.draw(at: NSPoint(x: x, y: (bounds.height - t.size().height) / 2))
+            r.draw(at: NSPoint(x: x + lt + ecart, y: (bounds.height - r.size().height) / 2))
         }
 
         override func mouseEntered(with event: NSEvent) { survol?() }
