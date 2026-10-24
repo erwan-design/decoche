@@ -143,6 +143,27 @@ final class SceneJeu: SKScene {
     private var ouverture: CGFloat = 0
     private var colere: Int { pv > pvMax * 0.66 ? 1 : (pv > pvMax * 0.33 ? 2 : 3) }
     private var colereAvant = 1
+    // Sa chair (Erwan : « plus organique dans ses gestes, son comportement et sa mort ») : des ressorts qui suivent la
+    // logique du jeu avec élan et retard. Le jeu (quand il est touchable, le rythme des attaques) n'en dépend pas.
+    /// Sa sortie telle qu'on la voit : il dépasse un peu, se rattrape ; il se laisse aspirer en rentrant.
+    private var vue: CGFloat = 0, vueV: CGFloat = 0
+    /// Le bas de sa tête se penche vers toi, avec retard.
+    private var penche: CGFloat = 0, pencheV: CGFloat = 0
+    /// Touché : il se recroqueville, puis revient en ondulant.
+    private var choc: CGFloat = 0, chocV: CGFloat = 0
+    /// Il se ramasse avant de cracher (négatif), puis se jette en avant (positif).
+    private var elan: CGFloat = 0, elanV: CGFloat = 0
+    /// Touché : il pâlit un instant (au lieu de clignoter).
+    private var flash: CGFloat = 0
+    private var dernierBlesse: Double = 0
+    /// Ses paupières : un clignement toutes les 2 à 5 s, parfois deux d'affilée.
+    private var clin: CGFloat = 0, clinDepuis: Double = 9, prochainClin: Double = 2.5
+    /// Son regard, qui suit avec retard ; caché, il jette des coups d'œil ailleurs.
+    private var regard = CGVector(dx: 0, dy: -1), visee = CGVector(dx: 0, dy: -1), prochainCoupDOeil: Double = 0
+    /// Vaincu : les secondes d'agonie avant qu'il se détache (convulsions, puis il s'étire comme une goutte).
+    private var agonie: Double = 0
+    /// Son corps tombé : les vitesses de ses déformations (de la gélatine), et ses derniers soubresauts.
+    private var mouX: CGFloat = 0, mouY: CGFloat = 0, soubresauts = 0
     private var rayonCharge: Double = 0
     private var gele: Double = 0
     private let roueTete = SKSpriteNode()
@@ -423,6 +444,7 @@ final class SceneJeu: SKScene {
             if t2 > 1.1 { n.removeFromParent(); return nil }
             return (n, v, t2)
         }
+        chair(dt)
         dessinerMonstre()
         dessinerCurseurs()
         aide.alpha = phase == .combat ? CGFloat(max(0, min(1, (8 - phaseDepuis) / 1.5))) : 0
@@ -979,6 +1001,7 @@ final class SceneJeu: SKScene {
 
     @discardableResult
     private func lancer(_ genre: Genre, depuis p: CGPoint, v: CGVector, taille: CGFloat) -> Projectile {
+        if genre == .cloche, phase == .combat { elanV += 9 }   // il se jette en avant en crachant
         let n = SKSpriteNode(texture: icones.randomElement(), size: CGSize(width: taille, height: taille))
         n.position = p
         n.zPosition = 26
@@ -1400,12 +1423,13 @@ final class SceneJeu: SKScene {
     /// étendu sur le Dock, affaissé, les yeux en croix (Erwan : « il devrait rester dead sur le Dock »).
     private func chuteAvance(_ dt: Double) {
         guard let c = chute else {
-            guard phaseDepuis >= 0.6 else { blesse = 0.1; sortie = 1; return }
-            // il se détache : un corps libre, à sa place
+            // l'agonie : des convulsions qui ralentissent, puis il s'étire comme une goutte qui va tomber
+            guard phaseDepuis >= 0.85 else { agonie = phaseDepuis; sortie = 1; return }
+            // il se détache : un corps libre, à sa place, à la forme exacte (étiré), qui reprendra sa forme en tombant
             let (_, bas, _, demi) = geometrie()
             let n = bureau.encoche
             let hb = max(30 * ks, n.minY - bas)
-            let w = demi, h = hb
+            let w = max(n.width * 0.34, 34) * k, h = 64 * k
             let forme = CGMutablePath()
             forme.move(to: CGPoint(x: -w, y: h * 0.15))
             forme.addCurve(to: CGPoint(x: 0, y: h * 0.5), control1: CGPoint(x: -w, y: h * 0.45), control2: CGPoint(x: -w * 0.5, y: h * 0.5))
@@ -1425,23 +1449,37 @@ final class SceneJeu: SKScene {
                 oeil.addChild(SceneJeu.croix(r * 0.55, 2.4 * ks))
                 corpsLibre.addChild(oeil)
             }
-            corpsLibre.position = CGPoint(x: n.midX, y: bas + hb * 0.5)
+            // la bouche, restée entrouverte
+            let bouche = SKShapeNode(ellipseOf: CGSize(width: w * 0.42, height: h * 0.16))
+            bouche.fillColor = rouge
+            bouche.strokeColor = .clear
+            bouche.position = CGPoint(x: 0, y: -h * 0.16)
+            corpsLibre.addChild(bouche)
+            corpsLibre.xScale = demi / w
+            corpsLibre.yScale = hb / h
+            corpsLibre.position = CGPoint(x: n.midX + penche, y: bas + hb * 0.5)
             corpsLibre.userData = ["demi": h * 0.5]
             addChild(corpsLibre)
             chute = corpsLibre
-            chuteV = 0
-            sortie = 0
+            chuteV = -80 * ks
+            mouX = 0; mouY = 0
+            sortie = 0; vue = 0; vueV = 0; agonie = 0
             guet = 0
             return
         }
-        if chuteFin != nil {
-            // KO sur le Dock : il s'affaisse, un peu de travers, et ne bouge plus
+        let t = CGFloat(min(dt, 1 / 30))
+        if let f = chuteFin {
+            // KO sur le Dock : il fond lentement, de travers, et ne bouge plus ; deux derniers soubresauts
             let demiH = (c.userData?["demi"] as? CGFloat) ?? 30 * ks
-            let a = min(1, CGFloat(dt) * 6)
-            c.xScale += (1.18 - c.xScale) * a
-            c.yScale += (0.72 - c.yScale) * a
+            let ko = temps - f
+            if soubresauts == 0, ko > 1.0 { soubresauts = 1; mouY += 2.4; mouX -= 1.2 }
+            if soubresauts == 1, ko > 2.1 { soubresauts = 2; mouY += 1.3; mouX -= 0.6 }
+            mouX += (35 * (1.24 - c.xScale) - 6 * mouX) * t
+            mouY += (35 * (0.64 - c.yScale) - 6 * mouY) * t
+            c.xScale += mouX * t
+            c.yScale += mouY * t
             let repos: CGFloat = c.zRotation >= 0 ? 0.16 : -0.16
-            c.zRotation += (repos - c.zRotation) * a
+            c.zRotation += (repos - c.zRotation) * min(1, t * 3)
             c.position.y = sol + demiH * c.yScale
             return
         }
@@ -1449,16 +1487,20 @@ final class SceneJeu: SKScene {
         chuteV -= g * CGFloat(dt)
         c.position.y += chuteV * CGFloat(dt)
         c.zRotation += CGFloat(dt) * (chuteRebonds == 0 ? 0.6 : -0.35)
-        c.xScale += (1 - c.xScale) * CGFloat(min(1, dt * 9))
-        c.yScale += (1 - c.yScale) * CGFloat(min(1, dt * 9))
+        // de la gélatine : il reprend sa forme en ondulant
+        mouX += (150 * (1 - c.xScale) - 7 * mouX) * t
+        mouY += (150 * (1 - c.yScale) - 7 * mouY) * t
+        c.xScale += mouX * t
+        c.yScale += mouY * t
         guard c.position.y - demiH <= sol, chuteV < 0 else { return }
         c.position.y = sol + demiH
         chuteRebonds += 1
         if chuteRebonds == 1 {
             // le choc : il s'aplatit et rebondit
             chuteV = -chuteV * 0.38
-            c.xScale = 1.3
-            c.yScale = 0.65
+            c.xScale = 1.42
+            c.yScale = 0.6
+            mouX = 0; mouY = 0
             eclat(CGPoint(x: c.position.x, y: sol), .white, rayon: 26 * ks, epaisseur: 3 * ks)
         } else {
             // il retombe pour de bon et recrache tes apps ; il restera là
@@ -1561,16 +1603,32 @@ final class SceneJeu: SKScene {
     private func geometrie() -> (CGPath, CGFloat, CGPoint, CGFloat) {
         let n = bureau.encoche
         let haut = size.height + 3
-        let tremble = blesse > 0 ? CGFloat.random(in: -4...4) : 0
-        let cx = n.midX + tremble
+        let sv = max(0, vue)
+        let cx = n.midX
         let w = n.width * apparition
         let x0 = cx - w / 2, x1 = cx + w / 2
         let yN = n.minY
         let r = min(10, n.height * 0.35) * apparition
-        let respire = CGFloat(sin(temps * 2.6)) * 3 * sortie
+        // il respire : deux souffles mêlés, en gardant son volume (plus long, plus mince)
+        let souffle = (sin(CGFloat(temps) * 2.3) + 0.35 * sin(CGFloat(temps) * 3.7 + 1)) * min(1, sv)
+        // sa vitesse l'étire ou l'écrase ; l'élan, les coups et l'agonie le déforment
+        let etire = max(-1, min(1, vueV * 0.06))
+        var fh = 1 + 0.16 * etire + 0.12 * elan - 0.2 * choc
+        var fw = 1 - 0.08 * etire - 0.05 * elan + 0.1 * choc
+        if agonie > 0 {
+            let a = CGFloat(agonie)
+            let spasme = sin(pow(a, 0.75) * 34) * max(0, 1 - a / 0.85) * 0.14
+            let x = max(0, min(1, (a - 0.45) / 0.4))
+            let goutte = x * x * (3 - 2 * x)
+            fh *= 1 + spasme + 0.55 * goutte
+            fw *= 1 - spasme * 0.6 - 0.12 * goutte
+        }
         let liseré = 22 * ks * guet
-        let hb = max(liseré, 64 * k * sortie + respire)
-        let demi = max(n.width * 0.34, 34) * k * min(1, sortie * 1.4) + n.width * 0.32 * (1 - min(1, sortie * 1.4)) * guet
+        let hb = max(liseré, (64 * k * sv + 3.5 * ks * souffle) * fh)
+        let ouvre = min(1, sv * 1.4)
+        let demi = (max(n.width * 0.34, 34) * k * ouvre - 1.5 * ks * souffle) * fw + n.width * 0.32 * (1 - ouvre) * guet
+        // le bas de la tête se penche, l'attache à l'encoche ne bouge pas
+        let pb = penche * min(1, sv)
         let p = CGMutablePath()
         p.move(to: CGPoint(x: x0, y: haut))
         p.addLine(to: CGPoint(x: x0, y: yN + r))
@@ -1579,42 +1637,90 @@ final class SceneJeu: SKScene {
             p.addLine(to: CGPoint(x: x1 - r, y: yN))
             p.addQuadCurve(to: CGPoint(x: x1, y: yN + r), control: CGPoint(x: x1, y: yN))
         } else {
-            p.addCurve(to: CGPoint(x: cx - demi, y: yN - hb * 0.5),
-                       control1: CGPoint(x: x0, y: yN - hb * 0.1), control2: CGPoint(x: cx - demi, y: yN - hb * 0.16))
-            p.addCurve(to: CGPoint(x: cx, y: yN - hb),
-                       control1: CGPoint(x: cx - demi, y: yN - hb * 0.86), control2: CGPoint(x: cx - demi * 0.55, y: yN - hb))
-            p.addCurve(to: CGPoint(x: cx + demi, y: yN - hb * 0.5),
-                       control1: CGPoint(x: cx + demi * 0.55, y: yN - hb), control2: CGPoint(x: cx + demi, y: yN - hb * 0.86))
+            p.addCurve(to: CGPoint(x: cx - demi + pb * 0.6, y: yN - hb * 0.5),
+                       control1: CGPoint(x: x0, y: yN - hb * 0.1), control2: CGPoint(x: cx - demi + pb * 0.3, y: yN - hb * 0.16))
+            p.addCurve(to: CGPoint(x: cx + pb, y: yN - hb),
+                       control1: CGPoint(x: cx - demi + pb * 0.8, y: yN - hb * 0.86), control2: CGPoint(x: cx - demi * 0.55 + pb, y: yN - hb))
+            p.addCurve(to: CGPoint(x: cx + demi + pb * 0.6, y: yN - hb * 0.5),
+                       control1: CGPoint(x: cx + demi * 0.55 + pb, y: yN - hb), control2: CGPoint(x: cx + demi + pb * 0.8, y: yN - hb * 0.86))
             p.addCurve(to: CGPoint(x: x1, y: yN + r),
-                       control1: CGPoint(x: cx + demi, y: yN - hb * 0.16), control2: CGPoint(x: x1, y: yN - hb * 0.1))
+                       control1: CGPoint(x: cx + demi + pb * 0.3, y: yN - hb * 0.16), control2: CGPoint(x: x1, y: yN - hb * 0.1))
         }
         p.addLine(to: CGPoint(x: x1, y: haut))
         p.closeSubpath()
-        return (p, yN - hb, CGPoint(x: cx, y: yN - hb * 0.72), max(demi, n.width * 0.4))
+        return (p, yN - hb, CGPoint(x: cx + pb, y: yN - hb * 0.72), max(demi, n.width * 0.4))
+    }
+
+    /// Les ressorts de sa chair, à chaque image.
+    private func chair(_ dt: Double) {
+        let t = CGFloat(min(dt, 1 / 30))
+        func ressort(_ x: inout CGFloat, _ v: inout CGFloat, vers cible: CGFloat, _ raideur: CGFloat, _ amorti: CGFloat) {
+            v += (raideur * (cible - x) - amorti * v) * t
+            x += v * t
+        }
+        // sortir : il dépasse un peu sa course et se rattrape ; rentrer : il se laisse aspirer
+        ressort(&vue, &vueV, vers: sortie, 170, 15)
+        let n = bureau.encoche
+        let versToi = max(-1, min(1, (hx - n.midX) / (300 * ks)))
+        ressort(&penche, &pencheV, vers: versToi * 14 * ks, 40, 7)
+        ressort(&choc, &chocV, vers: 0, 260, 12)
+        let ramasse: CGFloat = phase == .combat && etat == .dehors && avantAttaque < 0.35 && gele <= 0 && rayonCharge <= 0 ? -1 : 0
+        ressort(&elan, &elanV, vers: ramasse, 120, 11)
+        // un coup (blesse qui monte) : il se recroqueville, pâlit, part de côté ; une colère : il rugit
+        if blesse > dernierBlesse + 0.01 {
+            chocV += 5 + CGFloat(blesse) * 18
+            flash = 1
+            pencheV += CGFloat.random(in: -1...1) * 220 * ks
+        }
+        dernierBlesse = blesse
+        flash = max(0, flash - t * 5)
+        // les paupières
+        clinDepuis += Double(t)
+        prochainClin -= Double(t)
+        if prochainClin <= 0 { clinDepuis = 0; prochainClin = Double.random(in: 0...1) < 0.25 ? 0.3 : Double.random(in: 2...5) }
+        clin = clinDepuis < 0.15 ? sin(CGFloat(clinDepuis / 0.15) * .pi) : 0
+        // le regard : vers toi ; caché ou entre deux attaques, un coup d'œil ailleurs de temps en temps
+        prochainCoupDOeil -= Double(t)
+        let toi = CGVector(dx: hx - n.midX, dy: hy - (n.minY - 30 * ks))
+        let lt = max(1, hypot(toi.dx, toi.dy))
+        if prochainCoupDOeil <= 0 {
+            let ailleurs = Double.random(in: 0...1) < (vue < 0.3 ? 0.5 : 0.2)
+            let a = CGFloat.random(in: -2.6 ... -0.5)
+            visee = ailleurs ? CGVector(dx: cos(a), dy: sin(a)) : CGVector(dx: toi.dx / lt, dy: toi.dy / lt)
+            prochainCoupDOeil = ailleurs ? Double.random(in: 0.5...0.9) : Double.random(in: 1.2...2.6)
+        }
+        // entre deux coups d'œil, il te suit
+        if prochainCoupDOeil > 0, hypot(visee.dx - toi.dx / lt, visee.dy - toi.dy / lt) < 0.6 { visee = CGVector(dx: toi.dx / lt, dy: toi.dy / lt) }
+        regard.dx += (visee.dx - regard.dx) * min(1, t * 9)
+        regard.dy += (visee.dy - regard.dy) * min(1, t * 9)
     }
 
     private func dessinerMonstre() {
         let (path, bas, g0, demi) = geometrie()
         corps.path = apparition > 0.01 ? path : nil
-        corps.fillColor = blesse > 0 && Int(temps * 30) % 2 == 0 ? NSColor(white: 0.25, alpha: 1) : .black
+        corps.fillColor = NSColor(white: 0.3 * flash, alpha: 1)
         let n = bureau.encoche
         let hb = n.minY - bas
         // ses yeux : dehors, dans sa tête ; caché, dans le liseré sous l'encoche (jamais dans l'encoche elle-même)
-        let dehors = sortie > 0.3
+        let dehors = vue > 0.3
+        let pb = penche * min(1, max(0, vue))
         let rayonOeil = (dehors ? 7.5 : 5) * ks
         let yOeil = dehors ? n.minY - hb * 0.4 : n.minY - hb * 0.5
         let ecart = dehors ? demi * 0.4 : n.width * 0.2
         let charge = rayonCharge > 0 || rayonX != nil
         let visibles = (phase == .eveil || phase == .combat || phase == .perdu || (phase == .gagne && chute == nil)) && hb > 2 * rayonOeil
-        let plisse: CGFloat = phase == .perdu ? 0.35 : 1
+        var plisse: CGFloat = phase == .perdu ? 0.35 : 1
+        if phase != .gagne {
+            plisse *= max(0.08, 1 - clin)
+            if choc > 0.15 { plisse *= max(0.45, 1 - choc) }   // touché : il plisse les yeux
+            if elan < -0.3 { plisse *= 0.78 }                  // il se ramasse : l'œil mauvais
+        }
         for (s, (o, p)) in zip([-1.0, 1.0], zip(yeux, pupilles)) {
-            let c = CGPoint(x: n.midX + CGFloat(s) * ecart, y: yOeil)
+            let c = CGPoint(x: n.midX + CGFloat(s) * ecart + pb * 0.75, y: yOeil)
             o.path = CGPath(ellipseIn: CGRect(x: -rayonOeil, y: -rayonOeil * plisse, width: 2 * rayonOeil, height: 2 * rayonOeil * plisse), transform: nil)
             o.position = c
             o.fillColor = charge ? rouge : .white
             o.isHidden = !visibles
-            let vers = CGPoint(x: hx - c.x, y: hy - c.y)
-            let l = max(1, hypot(vers.x, vers.y))
             if phase == .gagne {
                 // vaincu : les yeux en croix
                 p.path = SceneJeu.croixChemin(rayonOeil * 0.55)
@@ -1624,18 +1730,18 @@ final class SceneJeu: SKScene {
                 p.position = c
             } else {
                 p.path = CGPath(ellipseIn: CGRect(x: -rayonOeil * 0.45, y: -rayonOeil * 0.45, width: rayonOeil * 0.9, height: rayonOeil * 0.9), transform: nil)
-                p.position = CGPoint(x: c.x + vers.x / l * rayonOeil * 0.45, y: c.y + vers.y / l * rayonOeil * 0.45)
+                p.position = CGPoint(x: c.x + regard.dx * rayonOeil * 0.45, y: c.y + regard.dy * rayonOeil * 0.45 * plisse)
             }
             p.isHidden = o.isHidden || phase == .perdu
         }
         // il rame : la roue multicolore tourne à côté de sa tête
         roueTete.isHidden = gele <= 0
-        roueTete.position = CGPoint(x: n.midX + demi + 22 * ks, y: n.minY - hb * 0.45)
+        roueTete.position = CGPoint(x: n.midX + pb + demi + 22 * ks, y: n.minY - hb * 0.45)
         roueTete.zRotation = CGFloat(-temps * 9)
-        let o = max(ouverture, phase == .perdu ? 1 : 0)
+        let o = max(ouverture, phase == .perdu ? 1 : 0, min(1, choc * 0.9), agonie > 0 ? 0.85 : 0)
         let lw = (14 + 26 * o) * ks, lh = (3 + 18 * o) * ks
         gueule.path = CGPath(ellipseIn: CGRect(x: g0.x - lw / 2, y: g0.y - lh / 2, width: lw, height: lh), transform: nil)
-        gueule.isHidden = sortie < 0.4
+        gueule.isHidden = vue < 0.4
         let w: CGFloat = 150 * ks
         let r = CGRect(x: n.midX - w / 2, y: bas - 22 * ks, width: w, height: 6 * ks)
         barreFond.path = CGPath(roundedRect: r, cornerWidth: 3 * ks, cornerHeight: 3 * ks, transform: nil)

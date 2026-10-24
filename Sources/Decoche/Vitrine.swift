@@ -9,7 +9,7 @@ import SpriteKit
 ///
 ///   Decoche --vitrine f.png --fond build/vitrine/fonds/crepuscule.png [--echelle 2] [--secondes 30]
 ///           [--fin 1.3] [--passif] [--boost geant|viseur|roue|bazooka [--avant 2.5]]
-///           [--bonus geant|viseur|roue|bazooka|plus|membre]
+///           [--bonus geant|viseur|roue|bazooka|plus|membre] [--film 30 0.1]
 enum Vitrine {
     /// Le Dock imposé pendant la vitrine (sinon celui du Mac) : ses apps et la taille de ses icônes.
     static var apps: [String]?
@@ -63,8 +63,24 @@ enum Vitrine {
         }
         print(scene.resume)
         scene.enPause = true
-        let jeu = rendre(scene, pixels)
+        // --film n pas : n images de la même partie, une toutes les `pas` secondes (chemin-001.png…), pour juger un
+        // mouvement ; sinon une seule image
+        if let i = args.firstIndex(of: "--film"), i + 2 < args.count, let n = Int(args[i + 1]), let pas = Double(args[i + 2]) {
+            let base = (chemin as NSString).deletingPathExtension
+            for k in 1...n {
+                ecrire(composer(scene, fond, echelle, pixels), String(format: "%@-%03d.png", base, k))
+                scene.simuler(pas)
+            }
+            print("vitrine : \(n) images (\(base)-001… )")
+            return
+        }
+        ecrire(composer(scene, fond, echelle, pixels), chemin)
+        print("vitrine : \(chemin) (\(Int(pixels.width)) × \(Int(pixels.height)))")
+    }
 
+    /// L'image : le fond, la barre des menus et le Dock, le jeu par-dessus, l'encoche et les coins de l'écran.
+    private static func composer(_ scene: SceneJeu, _ fond: CGImage, _ echelle: CGFloat, _ pixels: CGSize) -> CGImage {
+        let jeu = rendre(scene, pixels)
         let w = Int(pixels.width), h = Int(pixels.height)
         let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                             space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -82,9 +98,11 @@ enum Vitrine {
         ctx.scaleBy(x: echelle, y: echelle)
         materiel(ctx)
         ctx.restoreGState()
-        let image = ctx.makeImage()!
+        return ctx.makeImage()!
+    }
+
+    private static func ecrire(_ image: CGImage, _ chemin: String) {
         try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: chemin))
-        print("vitrine : \(chemin) (\(w) × \(h))")
     }
 
     /// La scène rendue par Metal à la taille voulue (une SKView n'en sort qu'à l'échelle de l'écran).

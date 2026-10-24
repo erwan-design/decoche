@@ -52,7 +52,14 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   deux coups). Sous tes pieds, tes curseurs : pleins en main, pâles quand ils sont partis.
 - **Le monstre** fait corps avec l'encoche (taille fixe). Il sort pour attaquer, puis se cache ; caché, il ne laisse
   qu'un liseré noir sous l'encoche, avec ses yeux (l'encoche d'un MacBook n'a pas de pixels). Trop touché, il rentre
-  plus tôt. Trois colères selon sa vie (58 coups de curseur).
+  plus tôt. Trois colères selon sa vie (58 coups de curseur). Il est vivant (Erwan : « plus organique dans ses gestes, son
+  comportement et sa mort ») : une chair à ressorts par-dessus la logique du jeu. Il sort en dépassant un peu sa course
+  et se rattrape, se laisse aspirer en rentrant, respire (deux souffles mêlés, à volume constant), se penche vers toi avec
+  retard, se ramasse avant de cracher puis se jette en avant ; touché, il se recroqueville, pâlit, plisse les yeux et
+  ouvre la bouche ; il cligne des yeux, te suit du regard avec retard et jette des coups d'œil ailleurs. Vaincu : des
+  convulsions qui ralentissent, il s'étire comme une goutte, se détache, tombe en gélatine, s'écrase, puis fond sur le
+  Dock avec deux derniers soubresauts. Pour juger un mouvement : `--vitrine f.png --fond … --film 40 0.08` (une suite
+  d'images de la même partie).
 - **Il te balance tes apps d'en haut** : en cloche sur toi (la première là où tu vas), ou sur ce que tu as laissé sur
   le Dock (tes curseurs, un membre perdu : aller les chercher est un risque) ; une pluie d'icônes, en colonnes avec un
   trou pour passer, leurs ombres sur le Dock pour le voir venir, et rien d'autre pendant ce temps (retour d'Erwan :
