@@ -69,6 +69,7 @@ enum Vitrine {
             let base = (chemin as NSString).deletingPathExtension
             for k in 1...n {
                 ecrire(composer(scene, fond, echelle, pixels), String(format: "%@-%03d.png", base, k))
+                print(String(format: "%03d · ", k) + scene.resume)
                 scene.simuler(pas)
             }
             print("vitrine : \(n) images (\(base)-001… )")

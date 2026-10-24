@@ -81,9 +81,17 @@ final class SceneJeu: SKScene {
         var spin: CGFloat
         var t: Double = 0
         var pose = false
+        /// Posé : le halo doré des bonus (à reprendre), l'anneau qui se vide (le temps qu'il reste), le fil en pointillés
+        /// jusqu'à sa place vide sur le héros (Erwan : « on distingue mal que l'on peut récupérer un membre »).
+        let halo = SKShapeNode(), anneau = SKShapeNode(), fil = SKShapeNode()
         init(_ n: SKSpriteNode, _ p: Heros.Partie, _ v: CGVector, _ s: CGFloat) { noeud = n; partie = p; self.v = v; spin = s }
+        func retirer() { noeud.removeFromParent(); halo.removeFromParent(); anneau.removeFromParent(); fil.removeFromParent() }
     }
     private var tombes: [Tombe] = []
+    /// Le temps pour reprendre un membre tombé (2,6 s avant le 24/10).
+    private let fenetreMembre = 3.2
+    /// Les deux premières fois, une bulle le dit en toutes lettres.
+    private var bullesMembre = 0
     private var coupsRecus = 0
     private var rouesLancees = 0
     private var rouesQuiTouchent = 0
@@ -105,6 +113,11 @@ final class SceneJeu: SKScene {
     private var lances: [Curseur] = []
     private var possedes = 3
     private var enMain = 3
+    /// Les curseurs en plus (le bonus « +1 ») sont temporaires (Erwan : « le 4e curseur devrait être temporaire ») :
+    /// leur fin, et ceux à faire disparaître quand ils reviendront (partis quand leur temps est fini).
+    private var extras: [Double] = []
+    private var aRendre = 0
+    private let dureeExtra = 15.0
     private var icCurseurs: [SKSpriteNode] = []
     private var tailleCurseur: CGSize { CGSize(width: 21 * ks, height: 34 * ks) }
 
@@ -411,6 +424,7 @@ final class SceneJeu: SKScene {
             if phaseDepuis > 0.9 { sortie = min(1, sortie + CGFloat(dt / 0.6)) }
             if phaseDepuis > 1.7 { changer(.combat); etat = .dehors; etatDepuis = 0; dureeEtat = 2.6 }
         case .combat:
+            extrasAvance()
             piloter(dt)
             monstre(dt)
             bonusDuDock(dt)
@@ -555,11 +569,11 @@ final class SceneJeu: SKScene {
         case .geant: lancerCurseur(.geant, depuis: depart, v)
         case .viseur: lancerCurseur(.viseur, depuis: depart, v)
         case .roue:
-            // un frisbee (Erwan) : elle part sur le côté, loin de lui, puis revient en courbe le chercher
+            // un frisbee qui ondule en tournant, mais lancé droit : c'est à toi de viser (Erwan : la roue et le viseur se
+            // ressemblaient, tous deux allaient le chercher ; le viseur vise pour toi, la roue, c'est le coup d'adresse)
             charges -= 1
             rouesLancees += 1
-            let cote: CGFloat = abs(hx - bureau.encoche.midX) < 40 * ks ? (Bool.random() ? 1 : -1) : (hx < bureau.encoche.midX ? -1 : 1)
-            lancerCurseur(.roue, depuis: depart, CGVector(dx: cote * 750, dy: 1100))
+            lancerCurseur(.roue, depuis: depart, CGVector(dx: v.dx, dy: 1250))
         case .bazooka:
             // le bonus ++ : il part lentement, accélère comme une roquette, et explose
             charges -= 1
@@ -594,6 +608,15 @@ final class SceneJeu: SKScene {
             ic.isHidden = i >= possedes || phase != .combat
             ic.alpha = i < enMain ? 1 : 0.28
             ic.position = CGPoint(x: hx + (CGFloat(i) - CGFloat(possedes - 1) / 2) * ecart, y: hy - 13 * ks)
+            // les curseurs en plus, dorés ; ils clignotent leurs 3 dernières secondes
+            let k = i - (possedes - extras.count)
+            if k >= 0, k < extras.count {
+                ic.color = or
+                ic.colorBlendFactor = 0.7
+                if extras[k] - temps < 3, Int(temps * 8) % 2 == 0 { ic.alpha *= 0.3 }
+            } else {
+                ic.colorBlendFactor = 0
+            }
         }
     }
 
@@ -668,7 +691,7 @@ final class SceneJeu: SKScene {
         let tire: Bool
         switch boost {
         case .viseur: tire = enMain > 0 && (sortie > 0.6 || menace)
-        case .roue: tire = enMain > 0 && sortie > 0.7 && gele <= 0
+        case .roue: tire = enMain > 0 && dessous && sortie > 0.7 && gele <= 0
         case .bazooka: tire = enMain > 0 && dessous && sortie > 0.8
         default: tire = enMain > 0 && ((dessous && sortie > 0.6) || menace)
         }
@@ -766,16 +789,9 @@ final class SceneJeu: SKScene {
                         eclat(CGPoint(x: c.noeud.position.x, y: c.noeud.position.y - c.taille.height * 0.5), orange)
                     }
                 }
-                if c.sorte == .roue, phase == .combat {
-                    // la roue file comme un frisbee : d'où que tu la lances, elle tourne vers lui et va le chercher
-                    let ici = c.noeud.position
-                    var a = atan2(c.v.dy, c.v.dx)
-                    var d = atan2(visee.y - ici.y, visee.x - ici.x) - a
-                    while d > .pi { d -= 2 * .pi }
-                    while d < -.pi { d += 2 * .pi }
-                    a += max(-4.5 * CGFloat(dt), min(4.5 * CGFloat(dt), d))
-                    let vitesse = hypot(c.v.dx, c.v.dy)
-                    c.v = CGVector(dx: cos(a) * vitesse, dy: sin(a) * vitesse)
+                if c.sorte == .roue {
+                    // le frisbee ondule de part et d'autre de sa ligne, sans jamais la quitter
+                    c.v.dx += CGFloat(cos(c.t * 9)) * 9 * 60 * ks * CGFloat(dt)
                 }
                 c.noeud.position.x += c.v.dx * CGFloat(dt)
                 c.noeud.position.y += c.v.dy * CGFloat(dt)
@@ -834,7 +850,7 @@ final class SceneJeu: SKScene {
                 orienter(c)
                 // rattrapé au vol
                 if phase == .combat, c.t > 0.2, mains.contains(c.noeud.position) {
-                    enMain += 1
+                    rendre(c.noeud.position)
                     c.noeud.removeFromParent()
                     return true
                 }
@@ -850,7 +866,7 @@ final class SceneJeu: SKScene {
                 // planté dans le Dock, il vibre un instant ; passe dessus pour le reprendre
                 c.noeud.position.x += CGFloat(sin(c.t * 70) * max(0, 1 - c.t * 4)) * 1.5 * ks
                 if phase == .combat, abs(hx - c.noeud.position.x) < 36 * ks + c.taille.width * 0.3, hy < sol + 80 * ks {
-                    enMain += 1
+                    rendre(c.noeud.position)
                     c.noeud.removeFromParent()
                     return true
                 }
@@ -860,7 +876,7 @@ final class SceneJeu: SKScene {
                 let d = CGVector(dx: m.x - c.noeud.position.x, dy: m.y - c.noeud.position.y)
                 let l = max(1, hypot(d.dx, d.dy))
                 if l < 40 * ks {
-                    enMain += 1
+                    rendre(c.noeud.position)
                     c.noeud.removeFromParent()
                     return true
                 }
@@ -1199,7 +1215,8 @@ final class SceneJeu: SKScene {
             guard possedes < 5 else { ramasser(.boost(.viseur)); return }
             possedes += 1
             enMain += 1
-            dire("Un curseur de plus !", or)
+            extras.append(temps + dureeExtra)
+            dire("Un curseur de plus, 15 s !", or)
         case .boost(let b):
             // le même boost une deuxième fois : il dure plus longtemps (la roue : deux lancers de plus)
             if b == .roue || b == .bazooka {
@@ -1374,10 +1391,94 @@ final class SceneJeu: SKScene {
         let v = CGVector(dx: sens * CGFloat.random(in: 360...520) * ks / vol, dy: 0.5 * g * vol)
         tombes.append(Tombe(n, partie, v, CGFloat.random(in: -8...8)))
         heros.fantome(partie, true)
+        if bullesMembre < 2 {
+            bullesMembre += 1
+            let nom = [Heros.Partie.torse: "ton torse", .brasG: "ton bras", .brasD: "ton bras", .jambeG: "ta jambe", .jambeD: "ta jambe"][partie] ?? "ton membre"
+            dire("Reprends \(nom) !", or, pendant: 1.6)
+        }
     }
 
     /// Les membres perdus : projetés loin, ils retombent sur le Dock et n'y restent qu'un instant (ils clignotent vite) ; passe
     /// dessus pour les remettre (Erwan : « trouver un moyen de récupérer des membres »). Il les vise, comme tes curseurs.
+    /// Un curseur revient en main ; s'il appartenait à un « +1 » dont le temps est fini, il disparaît.
+    private func rendre(_ p: CGPoint) {
+        if aRendre > 0 { aRendre -= 1; eclat(p, or) } else { enMain += 1 }
+    }
+
+    /// Les curseurs en plus dont le temps est fini : un de moins en main, sinon un planté dans le Dock, sinon le prochain
+    /// qui reviendra.
+    private func extrasAvance() {
+        while let fin = extras.first, temps >= fin {
+            extras.removeFirst()
+            possedes -= 1
+            if enMain > 0 {
+                enMain -= 1
+                eclat(main(), or)
+            } else if let i = lances.firstIndex(where: { $0.etat == .plante }) {
+                eclat(lances[i].noeud.position, or)
+                lances[i].noeud.removeFromParent()
+                lances.remove(at: i)
+            } else {
+                aRendre += 1
+            }
+        }
+    }
+
+    /// Un membre perdu, dès qu'il est projeté : le halo doré des bonus, l'anneau du temps qu'il reste, le fil jusqu'à sa
+    /// place vide.
+    private func signalerMembre(_ t: Tombe) {
+        let p = t.noeud.position
+        let r = max(t.noeud.size.width, t.noeud.size.height) * 0.62 + 6 * ks
+        if t.halo.parent == nil {
+            let tirets = CGPath(ellipseIn: CGRect(x: -r - 7 * ks, y: -r - 7 * ks, width: 2 * r + 14 * ks, height: 2 * r + 14 * ks), transform: nil)
+                .copy(dashingWithPhase: 0, lengths: [7 * ks, 6 * ks])
+            t.halo.path = tirets
+            t.halo.strokeColor = or
+            t.halo.lineWidth = 2 * ks
+            t.halo.zPosition = 26
+            t.anneau.strokeColor = or
+            t.anneau.lineWidth = 3 * ks
+            t.anneau.lineCap = .round
+            t.anneau.glowWidth = 3
+            t.anneau.zPosition = 26
+            t.fil.lineWidth = 2.5 * ks
+            t.fil.lineCap = .round
+            t.fil.zPosition = 25
+            for n in [t.fil, t.halo, t.anneau] { addChild(n) }
+        }
+        t.halo.position = p
+        t.halo.zRotation -= 0.035
+        // le temps qu'il reste : l'anneau se vide
+        let reste = CGFloat(max(0, 1 - t.t / fenetreMembre))
+        let arc = CGMutablePath()
+        arc.addArc(center: .zero, radius: r, startAngle: .pi / 2, endAngle: .pi / 2 - reste * 2 * .pi, clockwise: true)
+        t.anneau.path = arc
+        t.anneau.position = p
+        // le fil, de sa place vide sur le héros jusqu'à lui (blanc, bordé de sombre pour tous les bureaux)
+        if let place = heros.placeVide(t.partie, dans: self) {
+            let l = CGMutablePath()
+            l.move(to: place)
+            l.addQuadCurve(to: p, control: CGPoint(x: (place.x + p.x) / 2, y: max(place.y, p.y) + 40 * ks))
+            let tirets = l.copy(dashingWithPhase: CGFloat(-temps * 40), lengths: [8 * ks, 7 * ks])
+            t.fil.path = tirets
+            t.fil.strokeColor = NSColor(white: 1, alpha: 0.85)
+            t.fil.glowWidth = 0
+            if t.fil.children.isEmpty {
+                let ombre = SKShapeNode()
+                ombre.lineWidth = 5 * ks
+                ombre.lineCap = .round
+                ombre.strokeColor = NSColor(white: 0, alpha: 0.35)
+                ombre.zPosition = -0.1
+                t.fil.addChild(ombre)
+            }
+            (t.fil.children.first as? SKShapeNode)?.path = tirets
+            t.fil.alpha = 0.55 + 0.45 * abs(sin(CGFloat(t.t) * 4))
+        } else {
+            t.fil.path = nil
+        }
+        for n in [t.halo, t.anneau, t.fil] { n.isHidden = phase != .combat }
+    }
+
     private func membresTombent(_ dt: Double) {
         tombes.removeAll { t in
             t.t += dt
@@ -1399,15 +1500,17 @@ final class SceneJeu: SKScene {
                 let r = t.noeud.zRotation.truncatingRemainder(dividingBy: 2 * .pi)
                 t.noeud.zRotation = r - (r > .pi ? r - 2 * .pi : (r < -.pi ? r + 2 * .pi : r)) * CGFloat(min(1, dt * 12))
                 t.noeud.position.y = sol + t.noeud.size.height * 0.45 + abs(sin(CGFloat(t.t) * 7)) * 22 * ks
-                if t.t > 1.9 { t.noeud.alpha = Int(t.t * 10) % 2 == 0 ? 0.35 : 1 }
+                if t.t > fenetreMembre - 0.7 { t.noeud.alpha = Int(t.t * 10) % 2 == 0 ? 0.35 : 1 }
             }
+            // dès qu'il est projeté : le halo, l'anneau du temps, le fil jusqu'à sa place
+            signalerMembre(t)
             if phase == .combat, t.t > 0.6, abs(hx - t.noeud.position.x) < 48 * ks, hy < sol + 100 * ks, heros.remettre(t.partie) {
-                t.noeud.removeFromParent()
+                t.retirer()
                 dire("Rattrapé !", or)
                 rattrapes += 1
                 return true
             }
-            if t.t > 2.6 { t.noeud.removeFromParent(); heros.fantome(t.partie, false); return true }
+            if t.t > fenetreMembre { t.retirer(); heros.fantome(t.partie, false); return true }
             return false
         }
     }

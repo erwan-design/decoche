@@ -87,6 +87,12 @@ final class Heros {
         }
     }
 
+    /// La place vide de ce membre, dans le repère de `ici` (le fil qui la relie au membre tombé), s'il en a une.
+    func placeVide(_ p: Partie, dans ici: SKNode) -> CGPoint? {
+        guard let f = fantomes[p] else { return nil }
+        return racine.convert(f.position, to: ici)
+    }
+
     /// Montre (ou retire) la place vide de ce membre.
     func fantome(_ p: Partie, _ visible: Bool) {
         if visible, fantomes[p] == nil, morceaux[p] == nil {

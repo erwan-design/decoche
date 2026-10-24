@@ -26,8 +26,8 @@ Tes apps sont masquées au lancement (le bureau est dégagé) et reviennent quan
   dans le Dock (« quitter ne devrait pas enlever l'app du Dock, juste fermer ») ; un clic sur son icône le rouvre sur
   l'accueil. ⌘Q quitte vraiment. Dans le menu : ↑ ↓ (ou Z S) et espace, ou la souris.
 - **La difficulté** (Erwan : « un segment control pour la difficulté ») : le contrôle segmenté du Mac dans le menu, à
-  l'accueil et à la fin (← → ou la souris), retenu d'une partie à l'autre (`Difficulte.swift`). Facile : 44 coups,
-  attaques plus espacées, laser chargé 1,2 s, bonus plus souvent ; Normal : 58 coups ; Difficile : 64 coups, attaques
+  l'accueil et à la fin (← → ou la souris), retenu d'une partie à l'autre (`Difficulte.swift`). Facile : 38 coups,
+  attaques plus espacées, laser chargé 1,2 s, bonus plus souvent ; Normal : 50 coups ; Difficile : 55 coups, attaques
   plus serrées, laser chargé 0,6 s, bonus plus rares.
 - **Les bonus** ont leur halo doré (un anneau qui tourne). Les halos rouge (ses apps) et vert (tes membres perdus),
   essayés pour mieux les distinguer, ont été retirés : « j'aime pas du tout, c'était mieux avant ».
@@ -52,7 +52,7 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
   deux coups). Sous tes pieds, tes curseurs : pleins en main, pâles quand ils sont partis.
 - **Le monstre** fait corps avec l'encoche (taille fixe). Il sort pour attaquer, puis se cache ; caché, il ne laisse
   qu'un liseré noir sous l'encoche, avec ses yeux (l'encoche d'un MacBook n'a pas de pixels). Trop touché, il rentre
-  plus tôt. Trois colères selon sa vie (58 coups de curseur). Il est vivant (Erwan : « plus organique dans ses gestes, son
+  plus tôt. Trois colères selon sa vie (50 coups de curseur en normal). Il est vivant (Erwan : « plus organique dans ses gestes, son
   comportement et sa mort ») : une chair à ressorts par-dessus la logique du jeu. Il sort en dépassant un peu sa course
   et se rattrape, se laisse aspirer en rentrant, respire (deux souffles mêlés, à volume constant), se penche vers toi avec
   retard, se ramasse avant de cracher puis se jette en avant ; touché, il se recroqueville, pâlit, plisse les yeux et
@@ -70,7 +70,10 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
 - **Tes vies se voient sur toi** : chaque coup te fait perdre un membre, projeté loin sur le Dock. Pour qu'on voie
   qu'il se récupère (« on ne distingue pas que l'on peut récupérer un membre ») : posé, il se redresse et rebondit
   comme une app du Dock qui réclame ton attention, et ton héros garde sa place vide, une silhouette en pointillés qui
-  pulse. Passe dessus pour le remettre, vite (il clignote, puis disparaît). **Sans jambes, tu te tasses sur le Dock**
+  pulse. Et parce qu'« on distingue mal que l'on peut récupérer un membre » (Erwan) : dès qu'il est projeté, il a le
+  halo doré des bonus, un anneau qui se vide (3,2 s pour le reprendre), et un fil en pointillés le relie à sa place vide
+  sur le héros ; les deux premières fois, une bulle le dit : « Reprends ton bras ! ». Passe dessus pour le remettre, vite
+  (il clignote, puis disparaît). **Sans jambes, tu te tasses sur le Dock**
   (plus lent, tu sautes moins haut) ; sans torse, la tête seule roule sur le Dock.
 - **Les boosts de tes curseurs** (Erwan : « les bonus, je parle de boosts de notre arme, des curseurs ») : un bonus
   rebondit parfois sur ton Dock, dans son halo doré ; c'est le curseur lui-même, avec le dessin de son pouvoir (Erwan :
@@ -82,12 +85,15 @@ Finder. » Choix de lead : par le bas (le plus simple), et tout ce qui fait le p
     casse n'importe quelle app d'un coup.
   - **Viseur** (8 s) : tes curseurs vont le chercher, et te reviennent seuls dans la main. Erwan le préfère : il a
     remplacé le copier-coller (chaque lancer partait en trois), retiré du jeu le 24/10.
-  - **Roue multicolore** (3 lancers) : ton curseur devient la roue d'attente, lancée comme un **frisbee** (retour
-    d'Erwan) : elle part sur le côté puis revient en courbe le chercher, d'où que tu sois ; s'il la prend, il rame 3 s,
-    figé dehors ; elle retombe en curseur normal.
+  - **Roue multicolore** (3 lancers) : ton curseur devient la roue d'attente, qui ondule en tournant comme un frisbee,
+    mais lancée droit : à toi de viser (Erwan : la roue et le viseur se ressemblaient, tous deux allaient le chercher ;
+    le viseur vise pour toi, la roue est le coup d'adresse) ; s'il la prend, il rame 3 s, figé dehors ; elle retombe en
+    curseur normal.
   - **Curseur bazooka**, le bonus ++ (retour d'Erwan), plus rare, pastille dorée : 2 roquettes ; il part lentement,
     accélère, explose au premier contact : 5 coups d'un coup, et toutes ses apps alentour cassées.
-  - **+1** : un curseur de plus (jusqu'à 5). Et le **membre de rechange**, s'il t'en manque un.
+  - **+1** : un curseur de plus pour 15 s (Erwan : « le 4e curseur devrait être temporaire »), doré sous tes pieds, qui
+    clignote ses 3 dernières secondes ; à la fin, un curseur en main s'efface (ou un planté, ou le prochain qui revient).
+    Et le **membre de rechange**, s'il t'en manque un.
 
   Le même boost ramassé deux fois dure plus longtemps.
 - **Perdu : « À la corbeille »** (Erwan : la fin, ce n'est pas « avalé » ; puis « il devrait y avoir une
@@ -129,7 +135,9 @@ ses curseurs, ramasse les bonus, lance sous le monstre. La console donne l'état
 rattrapés, boost, bonus, apps en l'air) ; `--menu` ajoute le menu d'échap à l'image. Pour l'équilibre, mesurer des
 parties entières (`--fin 0.05` donne la durée du combat). Mesures (écran 3440 × 1440, 20 parties, 24/10) : il gagne 19
 fois sur 20, en 1 min 18 à 2 min 33 (médiane 1 min 45) ; puis, laser évitable et difficulté (15 parties chacune) :
-facile 15/15 (médiane 1 min 12), normal 15/15 (1 min 50), difficile 12/15 (2 min 31). `--difficulte` impose un niveau. Sans le copier-coller, le combat raccourcissait de 12 % (le
+facile 15/15 (médiane 1 min 12), normal 15/15 (1 min 50), difficile 12/15 (2 min 31). `--difficulte` impose un niveau.
+Puis, roue sans guidage et « +1 » temporaire (vie baissée : 38 / 50 / 55) : normal 15/15 (1 min 46), difficile 12/15
+(2 min 16). Sans le copier-coller, le combat raccourcissait de 12 % (le
 viseur, plus souvent tiré, ramène les curseurs) : le monstre est passé de 52 à 58 coups. Le levier qui a le plus compté :
 une zone de touche juste (une app qui frôle ne touche pas).
 
